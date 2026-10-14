@@ -1,11 +1,23 @@
-import { useMemo } from 'react';
+import { lazy, Suspense, useMemo } from 'react';
 import type { Country } from '../types/country';
 import countriesData from '../data/countries.json';
 import dailyPoolMeta from '../data/dailyPoolMeta.json';
 import { useDailyChallenge } from '../hooks/useDailyChallenge';
-import { seedFor, seededShuffle, type DailyRoundEntry, type RoundResult } from '../helpers/dailyChallenge';
+import { seedFor, seededShuffle, type DailyRoundEntry } from '../helpers/dailyChallenge';
 import FlagGridGame from './FlagGridGame';
 import DailyChallengeResults from './DailyChallengeResults';
+import type { MysteryCountryResult } from './MysteryCountryGame';
+
+// Leaflet is a sizeable dependency — only load it once round 1 is actually reached.
+const MysteryCountryGame = lazy(() => import('./MysteryCountryGame'));
+
+function GameLoading() {
+  return (
+    <div className="status-screen">
+      <div className="spinner" />
+    </div>
+  );
+}
 
 const ALL_COUNTRIES = countriesData as unknown as Country[];
 const BY_CCA2 = new Map(ALL_COUNTRIES.map((c) => [c.cca2, c]));
@@ -36,22 +48,12 @@ function buildFlagGrid(cca2: string, puzzleNo: number): string[] {
   return seededShuffle([cca2, ...ordered.slice(0, 8)], seedFor(puzzleNo, 'round2-order'));
 }
 
-function scoreTwoPick(picks: Country[], cca2: string): RoundResult {
-  if (picks[0]?.cca2 === cca2) return 'perfect';
-  if (picks[1]?.cca2 === cca2) return 'partial';
-  return 'miss';
-}
-
-// TODO(build order steps 4-6): replace with MysteryCountryGame, PickNeighborsGame, and
-// ClosestPopulationGame. This stand-in exists only so the orchestrator's sequencing, persistence,
-// and results handoff can be exercised end to end before those rounds are built.
-function PlaceholderRound({ roundNumber, label, onResult }: { roundNumber: 1 | 2 | 3 | 4; label: string; onResult: (entry: DailyRoundEntry) => void }) {
+// TODO(build order steps 5-6): replace with PickNeighborsGame and ClosestPopulationGame. This
+// stand-in exists only so the orchestrator's sequencing, persistence, and results handoff can be
+// exercised end to end before those rounds are built.
+function PlaceholderRound({ roundNumber, label, onResult }: { roundNumber: 3 | 4; label: string; onResult: (entry: DailyRoundEntry) => void }) {
   function simulate(outcome: 'best' | 'worst') {
-    if (roundNumber === 1) {
-      onResult({ round: 1, result: outcome === 'best' ? 1 : 'X', detail: {} });
-    } else {
-      onResult({ round: roundNumber, result: outcome === 'best' ? 'perfect' : 'miss', detail: {} });
-    }
+    onResult({ round: roundNumber, result: outcome === 'best' ? 'perfect' : 'miss', detail: {} });
   }
   return (
     <div className="card">
@@ -94,10 +96,24 @@ export default function DailyChallenge({ onClose }: Props) {
     return <DailyChallengeResults run={run} streak={streak} country={country} onClose={onClose} />;
   }
 
+  function handleRound1Result({ guessCount, guesses }: MysteryCountryResult) {
+    submitRound({ round: 1, result: guessCount, detail: { guesses } });
+  }
+
   return (
     <div className="game-container">
       <button className="back-home-btn" onClick={onClose}>⌂</button>
-      {roundIndex === 1 ? (
+      {roundIndex === 0 ? (
+        <Suspense fallback={<GameLoading />}>
+          <MysteryCountryGame
+            key={roundIndex}
+            country={country}
+            currentRound={roundIndex}
+            totalRounds={totalRounds}
+            onResult={handleRound1Result}
+          />
+        </Suspense>
+      ) : roundIndex === 1 ? (
         <FlagGridGame
           key={roundIndex}
           country={country}
@@ -105,14 +121,12 @@ export default function DailyChallenge({ onClose }: Props) {
           currentRound={roundIndex}
           totalRounds={totalRounds}
           targetGrid={flagGrid}
-          maxPicks={2}
-          onGuess={() => {}}
-          onDailyResult={({ picks }) => submitRound({ round: 2, result: scoreTwoPick(picks, cca2), detail: { picks: picks.map((p) => p.cca2) } })}
+          onGuess={(selected) => submitRound({ round: 2, result: selected.cca2 === cca2 ? 'perfect' : 'miss', detail: { pick: selected.cca2 } })}
         />
       ) : (
         <PlaceholderRound
           key={roundIndex}
-          roundNumber={(roundIndex + 1) as 1 | 2 | 3 | 4}
+          roundNumber={(roundIndex + 1) as 3 | 4}
           label={['Mystery Country', 'Flag Grid', 'Pick Its Neighbors', 'Closest Population'][roundIndex]}
           onResult={submitRound}
         />

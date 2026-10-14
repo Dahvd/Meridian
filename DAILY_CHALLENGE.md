@@ -46,7 +46,7 @@ Suggested files (adapt as needed):
 
 ## The rounds
 
-Round 1 is scored by **guess count** (1–6, or X if not solved). Rounds 2–4 each yield `perfect`, `partial`, or `miss`.
+Round 1 is scored by **guess count** (1–6, or X if not solved). Round 2 yields `perfect` or `miss` (single pick). Rounds 3–4 each yield `perfect`, `partial`, or `miss`.
 
 ### Round 1 — Mystery Country (identify it)
 
@@ -59,9 +59,9 @@ Round 1 is scored by **guess count** (1–6, or X if not solved). Rounds 2–4 e
 ### Round 2 — Flag Grid (pick its flag)
 
 - 9 flags (reuse `FlagGridGame.tsx` with a fixed target); one is today's country.
-- Distractors should be hard: bordering countries and similar-looking flags first, then same-region countries. Seeded so everyone sees the same grid.
-- Up to 2 picks. perfect = 1st, partial = 2nd, miss.
-- `FlagGridGame` currently has no `target` prop — it independently computes both the answer and its own distractors from `pool`/`FALLBACK` via an unseeded `Math.random` shuffle, and only allows one pick. The daily needs new, additive, optional props (a precomputed grid, a max-picks count) — this is net-new work, not partial reuse; practice mode's behavior must stay unchanged.
+- Distractors should be hard: bordering countries first, then same-subregion, then same-region, then everyone else. Seeded so everyone sees the same grid.
+- Single pick, matching `FlagGridGame`'s existing single-pick behavior. perfect = correct flag, miss = wrong.
+- `FlagGridGame` currently has no `target` prop — it independently computes both the answer and its own distractors from `pool`/`FALLBACK` via an unseeded `Math.random` shuffle. The daily adds one new, additive, optional prop (a precomputed `targetGrid`) and reuses the existing single-pick `onGuess` callback as-is; practice mode's behavior is unchanged.
 
 ### Round 3 — Pick Its Neighbors (select all that apply)
 
@@ -106,7 +106,7 @@ Round 1 is scored by **guess count** (1–6, or X if not solved). Rounds 2–4 e
 - **Round 1 must hide two things `ProgressiveGame` currently shows on reveal:** the borders list and the Wikipedia summary (it often names neighbors, which gives away round 3). Both are isolated from the guess-scoring logic — the borders list is a plain render on `done || revealed`, and the Wikipedia fetch is a separate `useEffect` keyed off the same condition — so both can be gated behind a new prop (e.g. `isDailyMode`) without touching practice mode's guess logic. The Wikipedia fetch also isn't needed in the daily.
 - **The clue grid shows the target's border count.** So in round 3, don't always include every neighbor: pick a seeded number of real neighbors between 1 and min(4, total). Otherwise the count tells the player how many to select.
 - **`ProgressiveGame` unlocks extra clues every 3 guesses** (`cluesFor`: region, population, capital first letter, language, capital, with `CLUES_EVERY = 3`). With a 6-guess limit, region unlocks after guess 3 and population after guess 6. Keep this; it fits the hint ladder.
-- **`FlagGridGame` picks its own distractors with an unseeded shuffle and allows one pick.** Add optional props for a precomputed grid and a max-picks count, used only by the daily; practice behavior stays unchanged.
+- **`FlagGridGame` picks its own distractors with an unseeded shuffle and allows one pick.** Add an optional `targetGrid` prop for a precomputed grid, used only by the daily; practice behavior (including single-pick) stays unchanged.
 - **`SilhouetteGame` is safe as an opener:** it renders no tile layer, draws only the target feature (filtered out of the full geojson by cca2), and fits to its own bounds via Leaflet's `fitBounds` — so it shows no location or scale reference.
 
 ---
