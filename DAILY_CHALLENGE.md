@@ -1,0 +1,253 @@
+# Meridian Daily — Spec (v3.1)
+
+One mystery country per day, the same for everyone. Four quick rounds, a spoiler-free share card, and a streak that brings players back tomorrow. The existing modes stay available under a "Practice" section.
+
+Phase 1 work: fully client-side, no backend, no accounts.
+
+---
+
+## Decisions (settled)
+
+- **Plain framing:** "Meridian Daily", no themes, no passport/stamps in v1 (but save history so they can be added later).
+- **4 rounds, fixed order:** Mystery Country → Flag Grid → Pick Its Neighbors → Closest Population.
+- **Only round 1 identifies the country.** Later rounds are about the now-known country and never given away by earlier ones.
+- **No give-up button.** Every round ends on its own (bounded guesses). Leaving mid-run is fine: progress is saved and the run resumes.
+- **Untimed.** No timer and no time shown anywhere. Start and finish timestamps are saved so time can be used later (e.g. a leaderboard tiebreaker).
+- **Fixed difficulty (Normal)** so everyone's score is comparable.
+
+## Non-goals (v1)
+
+- Leaderboards, accounts, server-side scoring
+- Card collection, passport/stamps, world-map collection view
+- Themes, archive of past dailies, practice runs of the daily format
+
+---
+
+## Architecture
+
+`useGameLogic` assumes **one game type across many countries**. The daily needs **one country across several game types**, so it is a **separate sibling flow**.
+
+- Do not modify `useGameLogic.ts` or `Results.tsx`. Change existing game components only as needed to accept a fixed target and seeded options, keeping their practice-mode behavior unchanged.
+- The orchestrator renders one round component at a time with `key={roundIndex}` (same remount pattern as `App.tsx`), wiring each component's callback into the daily's result handler through small adapters.
+- Hoist lazy-loaded game imports into a shared module so `App.tsx` and the daily share one chunk. (Not for chunk-dedup — Vite/Rollup already dedupes dynamic `import()` by module path regardless of call site — but to avoid `App.tsx` and the daily orchestrator each creating their own `lazy()` component identity for the same underlying component, which would mean separate Suspense loading states for what should feel like one shared component.)
+- `App.tsx` holds separate state for whether the daily is open; it does not go through `gameState`.
+
+Suggested files (adapt as needed):
+
+- `src/helpers/dailyChallenge.ts` (+ tests): pool, scheduling, seeded helpers, persistence, streak, share text
+- `src/hooks/useDailyChallenge.ts` (+ tests): sequencing state machine
+- `src/components/DailyChallenge.tsx`: orchestrator
+- `src/components/DailyChallengeResults.tsx`: results screen
+- `src/components/MysteryCountryGame.tsx`: round 1 (merges outline rendering from `SilhouetteGame.tsx` with the clue-table logic from `ProgressiveGame.tsx`)
+- `src/components/PickNeighborsGame.tsx`: round 3 (new; select-all list plus a map reveal reusing `MapGame`'s rendering)
+- `src/components/ClosestPopulationGame.tsx`: round 4 (new; may reuse UI pieces from `HigherOrLowerGame.tsx`)
+
+---
+
+## The rounds
+
+Round 1 is scored by **guess count** (1–6, or X if not solved). Rounds 2–4 each yield `perfect`, `partial`, or `miss`.
+
+### Round 1 — Mystery Country (identify it)
+
+- Show today's outline plus a Countryle-style clue grid. Each guess adds a row comparing the guess to the answer on: **region, hemisphere, population, area, borders** (reuse `ProgressiveGame`'s comparison logic and indicators — `buildRow`/`compareNum`/`getHemisphere` in `ProgressiveGame.tsx` are already module-level, state-independent functions; they just need an `export` added since they're currently module-private).
+- Type-to-search input. **Max 6 guesses.**
+- An **"I don't know"** button ends the round early as a miss.
+- Scoring: the number of guesses used (1–6), or X if not solved or skipped. No perfect/partial bucketing.
+- Afterward, reveal the country name and flag either way.
+
+### Round 2 — Flag Grid (pick its flag)
+
+- 9 flags (reuse `FlagGridGame.tsx` with a fixed target); one is today's country.
+- Distractors should be hard: bordering countries and similar-looking flags first, then same-region countries. Seeded so everyone sees the same grid.
+- Up to 2 picks. perfect = 1st, partial = 2nd, miss.
+- `FlagGridGame` currently has no `target` prop — it independently computes both the answer and its own distractors from `pool`/`FALLBACK` via an unseeded `Math.random` shuffle, and only allows one pick. The daily needs new, additive, optional props (a precomputed grid, a max-picks count) — this is net-new work, not partial reuse; practice mode's behavior must stay unchanged.
+
+### Round 3 — Pick Its Neighbors (select all that apply)
+
+- "Which of these border **Peru**? Select all that apply." Show **6 country names** as tappable options, plus a **Done** button.
+- Between **1 and min(4, total neighbors)** of the options are real land neighbors, with the count chosen by seed (not always all of them, since round 1 shows the border count). The rest are distractors.
+- Distractors should be tricky: nearby same-subregion countries that do **not** share a border (e.g. for Peru, Venezuela or Argentina). Prefer countries geographically closest to today's country.
+- This round is a list, not a map puzzle: on a map, the neighbors would just be the shapes touching the now-known country.
+- Scoring: perfect = all real neighbors picked and no wrong picks; partial = at least one correct pick and at most one mistake (a wrong pick or a missed neighbor); miss = anything else.
+- **Reveal on the map:** after Done, show a map with today's country highlighted and its real neighbors lit up, marking which ones the player got right, missed, or wrongly picked (reuse `MapGame`'s map rendering). `MapGame`'s existing highlight states (`STYLE_DEFAULT` / `STYLE_CORRECT` / `STYLE_INCORRECT` / `STYLE_DIMMED`) don't yet distinguish a "missed neighbor" (should have been picked, wasn't) from a "wrong pick" (picked, shouldn't have been) — this needs one small new optional prop (e.g. `missedISO: string[]`), additive so practice mode (where `MapGame` is used without a key in `App.tsx` today) is unaffected.
+- Island countries with no land borders: same format, but the question becomes "Which of these are in **[region]**?", with 1–4 same-region countries and nearby other-region distractors.
+- All option countries must be in the pool's map data so the reveal map can show them.
+
+### Round 4 — Closest Population (new)
+
+- "Which of these has the population closest to Peru's?" Show **5 countries** from today's country's region (seeded), excluding today's country.
+- Today's population is visible on screen as the anchor (it was also a clue in round 1, which is fine; the challenge is knowing the other countries).
+- Measure closeness on a log scale, since populations span orders of magnitude: `d(c) = |log10(pop_c) − log10(pop_today)|`.
+- **The answer must be clearly right:** the closest country's `d` must be at least `log10(1.2)` (≈ 20%) smaller than the runner-up's. If a seeded draw fails this, redraw with the next salt until it passes.
+- If the region has fewer than 5 eligible countries, fill the bag from neighboring regions, then worldwide.
+- One pick. perfect = closest, partial = second closest, miss = anything else.
+- After the pick, reveal every country's population, sorted, with today's country in the list.
+- `HigherOrLowerGame.tsx`'s flag/name/stat "card" markup (with a VS divider and post-pick reveal styling) is reusable presentation for this round, but its binary win/lose comparison logic is specific to that game and doesn't transfer — round 4 needs its own log-scale distance math as described above.
+
+### After the run: results screen
+
+- Revealed country: name, flag, and one **"Did you know?"** fact from the Factbook data (not scored).
+- Emoji row (doubles as share preview), per-round breakdown, current streak.
+- **Copy Result** (`navigator.clipboard.writeText`; Web Share API on mobile; read-only textarea fallback).
+- Main Menu button. No replay of the daily.
+- Revisiting the same day shows this screen with "Come back tomorrow" and a countdown.
+
+---
+
+## Notes from the codebase
+
+> Verified twice: once against `c789ad7` (Natural Earth 110m map data), and again after the map data upgrade to Natural Earth 50m (see "Country pool and scheduling" below). The counts and lists in this section reflect the 50m data.
+
+- **Pool size:** see the "Country pool and scheduling" section below for the current count — it's generated by script, not hand-counted, and nothing in code hardcodes a specific number.
+- **Borders are cca3 codes, but `Country` has no `cca3` field.** Build a cca3 → cca2 map from `countries.geojson` (`ADM0_A3` / `ISO_A3`, ignoring `-99`). This resolves every neighbor that matters, since round 3 options must be on the map anyway. Unresolvable codes are microstates or territories outside the map data and are simply dropped — see the pool section for the current list, recomputed against the 50m data (it will differ from the 110m-era list since 50m includes more small territories).
+- **No-land-neighbor pool countries** take the round 3 fallback — see the pool section for the current list, recomputed against the 50m data.
+- **`region` has 6 values** in the country data (Africa, Americas, Asia, Europe, Oceania, **Antarctic**), not 5 — but `Antarctic` never appears for any country that actually passes pool eligibility (no real capital/population), so in practice only 5 values matter for the pool. The pool-generation script asserts no `Antarctic`-region country is ever selected, as a guard against this assumption silently breaking later. For "nearby" choices (round 3 distractors, round 3 island fallback, round 4 bag, flag distractors), use Natural Earth's `SUBREGION` from the geojson (e.g. "South America", "Melanesia"), widening to `region` when a subregion has too few countries. Precompute a cca2 → subregion map in the pool script.
+- **Round 1 must hide two things `ProgressiveGame` currently shows on reveal:** the borders list and the Wikipedia summary (it often names neighbors, which gives away round 3). Both are isolated from the guess-scoring logic — the borders list is a plain render on `done || revealed`, and the Wikipedia fetch is a separate `useEffect` keyed off the same condition — so both can be gated behind a new prop (e.g. `isDailyMode`) without touching practice mode's guess logic. The Wikipedia fetch also isn't needed in the daily.
+- **The clue grid shows the target's border count.** So in round 3, don't always include every neighbor: pick a seeded number of real neighbors between 1 and min(4, total). Otherwise the count tells the player how many to select.
+- **`ProgressiveGame` unlocks extra clues every 3 guesses** (`cluesFor`: region, population, capital first letter, language, capital, with `CLUES_EVERY = 3`). With a 6-guess limit, region unlocks after guess 3 and population after guess 6. Keep this; it fits the hint ladder.
+- **`FlagGridGame` picks its own distractors with an unseeded shuffle and allows one pick.** Add optional props for a precomputed grid and a max-picks count, used only by the daily; practice behavior stays unchanged.
+- **`SilhouetteGame` is safe as an opener:** it renders no tile layer, draws only the target feature (filtered out of the full geojson by cca2), and fits to its own bounds via Leaflet's `fitBounds` — so it shows no location or scale reference.
+
+---
+
+## Country pool and scheduling
+
+### Pool
+
+A **hardcoded, precomputed list** of `cca2` codes (sorted), generated once by a script and committed. Each country needs:
+
+- an outline in `countries.geojson` (matched the same way `MapGame` does, via `ISO_A2`/`ISO_A2_EH`),
+- population > 100,000,
+- a non-null area, a region, and a flag image,
+- data for every clue-grid column.
+
+**The pool is frozen at launch.** Changing it shifts the schedule; if it must change, apply the change at the start of a new cycle.
+
+**Map data:** `countries.geojson` is generated from Natural Earth's `ne_50m_admin_0_countries` (upgraded from `ne_110m_admin_0_countries`) via `scripts/fetch-geojson.js`, stripped to only the properties the app reads (`ISO_A2`, `ISO_A2_EH`, `NAME`, plus `ADM0_A3`, `ISO_A3`, `SUBREGION` for the daily) and geometry-simplified to keep the file small without losing small countries/islands. See that script for the exact pipeline.
+
+<!-- POOL_STATS: filled in after Step 2 (map data upgrade) regenerates these against the 50m geojson -->
+- **Pool size:** TBD (was 170 of 250 under 110m data; expected ~194 under 50m — to be confirmed and filled in once regenerated).
+- **No-land-neighbor pool countries:** TBD (was AU, BS, CU, CY, FJ, IS, JM, JP, MG, NC, NZ, PH, PR, SB, LK, TT, VU under 110m data — to be recomputed).
+- **Unresolvable border codes (dropped):** TBD (was AND, GIB, GUF, HKG, LIE, MAC, MCO, SMR, UNK, VAT under 110m data — to be recomputed; expect this list to shrink since 50m includes more small territories).
+
+### Schedule
+
+`hash(date) % N` repeats countries within a couple of weeks, so use a seeded shuffle per cycle:
+
+```
+LAUNCH_DATE = fixed local date (puzzle #1)
+dayIndex    = whole calendar days from LAUNCH_DATE to today's local date
+N           = pool length
+cycle       = floor(dayIndex / N)
+order       = seededShuffle(pool, seed = cycle)   // seeded Fisher–Yates (e.g. mulberry32)
+today       = order[dayIndex % N]
+puzzleNo    = dayIndex + 1
+```
+
+- No repeats within a cycle. At a cycle boundary, if the new cycle's first country equals the previous cycle's last, swap it with the next one.
+- Local date (rolls over at the player's midnight). Compute `dayIndex` from calendar dates, not milliseconds, to avoid DST off-by-one errors.
+- **No `Math.random` in the daily flow.** All randomness (distractors, neighbor, bag, option order) derives from `puzzleNo` plus a per-round salt.
+- **Nothing per-day is stored or served.** Every device runs the same code on the same data with the same seed, so everyone computes identical rounds. Consequence: deploying changes to the pool, data, or selection code changes what players see. Deploy such changes only when they take effect from a future puzzle, never mid-day.
+
+---
+
+## Persistence (localStorage)
+
+All access through try/catch helpers; the game must work if storage is unavailable.
+
+- `meridian-daily-<puzzleNo>`: `{ cca2, rounds: [{ result, detail }], startedAt, completedAt? }`. **Save after every round** so a refresh resumes at the next round instead of restarting (prevents replaying for a better score). `detail` holds round-specific info (round 1 guess count and guesses, picks, etc.) for the results breakdown.
+- `meridian-streak`: `{ current, best, lastCompletedPuzzle }`. Finishing puzzle `n` when `lastCompletedPuzzle` is `n − 1` → `current + 1`; otherwise `current = 1`. Update `best`.
+- Keep completed daily entries indefinitely. A future card collection, passport, and stamps will be backfilled from them.
+
+---
+
+## Screens
+
+### Home
+
+- Featured card **above** the game grid: "Meridian Daily #42", Play (or Continue if in progress), and the streak 🔥. Never hints at the country.
+- If finished: "✓ Played", today's emoji row, and a countdown.
+- Existing modes sit below under **Practice**.
+- `App.tsx` computes played/in-progress state and passes it to `HomeScreen`.
+
+### Intro
+
+"Today's Meridian Daily: 4 quick rounds about one mystery country." Start button.
+
+---
+
+## Share text
+
+Round 1 shows the guess count. Rounds 2–4 show one emoji each:
+
+| Result  | Emoji |
+|---------|-------|
+| perfect | 🟩 |
+| partial | 🟨 |
+| miss    | 🟥 |
+
+No combined score. Share is available only once the run is finished.
+
+```
+Meridian Daily #42 🌍
+🧭 2/6
+🟩🟨🟩
+🔥 6
+https://dahvd.github.io/Meridian/
+```
+
+If round 1 wasn't solved: `🧭 X/6`. The share text never contains any country name or other answer.
+
+---
+
+## Tests (vitest, following existing helper/hook conventions)
+
+`dailyChallenge.test.ts`
+
+- Same date → same country; result always in the pool.
+- Each pool country appears exactly once per cycle; no back-to-back repeat across a cycle boundary.
+- `dayIndex` is correct across a DST change.
+- Every pool country passes eligibility checks.
+- Seeded selections (flag distractors, neighbor options, population bag) are deterministic.
+- Neighbor options: always 6, with 1–4 real neighbors; distractors never border today's country; islands get the region variant.
+- Neighbor scoring: perfect, partial, and miss cases.
+- Population bag always satisfies the 20% gap rule and has 5 countries.
+- Share text: round 1 solved (various counts) and unsolved, rounds 2–4 with perfect/partial/miss; never contains a country name.
+- Persistence round-trip; corrupt JSON and missing keys handled.
+- Streak: consecutive day, missed day, same-day revisit doesn't double-count.
+
+`useDailyChallenge.test.ts` (renderHook, mocking data as `useGameLogic.test.ts` does)
+
+- Fresh day → intro; in progress → resumes at the right round; finished → results.
+- Full run saves the expected entry and updates the streak.
+- "I don't know" in round 1 records a miss and advances.
+
+No component tests, consistent with the codebase.
+
+## Verification
+
+- `npm run test`, `npm run lint`, `npm run build`.
+- Manual: full run; refresh mid-run and confirm it resumes; home card shows Played afterward; copied share text is correct; change the system date to confirm a new puzzle and streak increment.
+
+---
+
+## Build order
+
+1. `dailyChallenge.ts`: pool script, scheduler, seeded helpers, persistence, streak, share text, with tests.
+2. `useDailyChallenge.ts` with tests.
+3. Orchestrator and results screen with round 2 (existing component, fixed-target adapter).
+4. `MysteryCountryGame` (round 1).
+5. `PickNeighborsGame` (round 3).
+6. `ClosestPopulationGame` (round 4).
+7. Home card and Practice section.
+
+---
+
+## Later
+
+1. Card collection page (cards unlock the first time a country is identified in any mode).
+2. Daily stamps on cards and a world-map collection view (the "passport"), backfilled from saved dailies.
+3. New rounds: Place it (drag the outline onto the map), Flag zoom.
+4. Archive of past dailies (unlocks cards, no stamps or streak credit).
+5. Practice runs of the daily format after finishing today's (exclude the next 7 days' countries to avoid spoilers; no streak credit).
