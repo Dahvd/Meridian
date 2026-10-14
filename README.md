@@ -36,9 +36,11 @@ Copy `.env.example` to `.env.local` and set `VITE_GITHUB_REPO` if you want the i
 Country data and flag images are fetched once and committed as static assets rather than called at runtime:
 
 ```bash
-npm run fetch-countries   # pulls base country data from REST Countries into src/data/countries.json
-npm run fetch-flags       # downloads a flag SVG per country (from flagcdn.com) into public/flags/
-npm run enrich            # adds major cities + CIA World Factbook facts into src/data/countriesEnriched.json
+npm run fetch-countries     # pulls base country data from REST Countries into src/data/countries.json
+npm run fetch-flags         # downloads a flag SVG per country (from flagcdn.com) into public/flags/
+npm run enrich               # adds major cities + CIA World Factbook facts into src/data/countriesEnriched.json
+npm run fetch-geojson       # downloads + simplifies Natural Earth boundaries into public/countries.geojson
+npm run generate-daily-pool # computes the Meridian Daily eligible-country list into src/data/dailyPool.json
 ```
 
 Re-run these only when you want to refresh the underlying data; countries rarely change.
@@ -49,7 +51,7 @@ Re-run these only when you want to refresh the underlying data; countries rarely
 
 - Country data (names, capitals, currencies, languages) — [REST Countries API](https://restcountries.com)
 - Flag images — downloaded from [flagcdn.com](https://flagcdn.com) and served locally from `public/flags/`
-- Country outlines / map boundaries — [Natural Earth](https://www.naturalearthdata.com) (`ne_110m_admin_0_countries`, public domain)
+- Country outlines / map boundaries — [Natural Earth](https://www.naturalearthdata.com) (`ne_50m_admin_0_countries`, public domain)
 - Map tiles — [OpenStreetMap](https://www.openstreetmap.org/copyright) contributors, via [CARTO](https://carto.com/attributions)
 - Major cities — [countries-states-cities-database](https://github.com/dr5hn/countries-states-cities-database)
 - Country facts (highest point, terrain, etc.) — [CIA World Factbook](https://github.com/factbook/factbook.json)
