@@ -14,6 +14,8 @@ import {
   loadStreak,
   recordDailyCompletion,
   buildShareText,
+  parseDevDateOverride,
+  resetAllDailyData,
   LAUNCH_DATE,
   type DailyRunState,
   type StreakState,
@@ -166,6 +168,40 @@ describe('streak', () => {
     recordDailyCompletion(2);
     const streak = recordDailyCompletion(2);
     expect(streak).toEqual({ current: 2, best: 2, lastCompletedPuzzle: 2 });
+  });
+});
+
+describe('dev date override (import.meta.env.DEV is true under vitest)', () => {
+  it('parses a ?date= query param', () => {
+    expect(parseDevDateOverride('?date=2026-05-01')).toBe('2026-05-01');
+  });
+
+  it('parses the date param alongside other params, in either position', () => {
+    expect(parseDevDateOverride('?foo=bar&date=2026-05-01')).toBe('2026-05-01');
+    expect(parseDevDateOverride('?date=2026-05-01&foo=bar')).toBe('2026-05-01');
+  });
+
+  it('returns null when there is no date param', () => {
+    expect(parseDevDateOverride('')).toBeNull();
+    expect(parseDevDateOverride('?foo=bar')).toBeNull();
+  });
+});
+
+describe('resetAllDailyData', () => {
+  beforeEach(() => localStorage.clear());
+
+  it('clears every meridian-daily-* key and the streak key, leaving other keys alone', () => {
+    startDailyRun(1, 'FR');
+    startDailyRun(2, 'DE');
+    recordDailyCompletion(1);
+    localStorage.setItem('unrelated-key', 'keep-me');
+
+    resetAllDailyData();
+
+    expect(loadDailyRun(1)).toBeNull();
+    expect(loadDailyRun(2)).toBeNull();
+    expect(loadStreak()).toEqual({ current: 0, best: 0, lastCompletedPuzzle: 0 });
+    expect(localStorage.getItem('unrelated-key')).toBe('keep-me');
   });
 });
 

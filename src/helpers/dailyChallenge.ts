@@ -120,6 +120,34 @@ export function getTodaysPuzzle(now: Date = new Date()): { puzzleNo: number; cca
   return getPuzzleForDate(todaysLocalDateString(now));
 }
 
+// --- Dev-only testing helpers (never active in production builds) ---
+// `import.meta.env.DEV` is false in `vite build`, so Vite dead-code-eliminates these checks —
+// neither the override nor the data-reset path exists in the shipped bundle.
+
+const DEV_DATE_PARAM_RE = /(?:^|[?&])date=(\d{4}-\d{2}-\d{2})(?:&|$)/;
+
+// A `?date=YYYY-MM-DD` query param makes the daily act as if it were that local date, so a
+// developer can preview any puzzle/cycle without waiting for the calendar.
+export function parseDevDateOverride(search: string): string | null {
+  if (!import.meta.env.DEV) return null;
+  return DEV_DATE_PARAM_RE.exec(search)?.[1] ?? null;
+}
+
+// Clears every daily run and the streak, so a developer can replay today's puzzle from scratch.
+export function resetAllDailyData(): void {
+  if (!import.meta.env.DEV) return;
+  try {
+    const keysToRemove: string[] = [];
+    for (let i = 0; i < localStorage.length; i++) {
+      const key = localStorage.key(i);
+      if (key === STREAK_STORAGE_KEY || key?.startsWith('meridian-daily-')) keysToRemove.push(key);
+    }
+    keysToRemove.forEach((key) => localStorage.removeItem(key));
+  } catch {
+    // Storage unavailable — nothing to reset.
+  }
+}
+
 // --- Persistence (all through try/catch: the game must work if storage is unavailable) ---
 
 function dailyStorageKey(puzzleNo: number): string {
