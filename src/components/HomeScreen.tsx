@@ -26,12 +26,15 @@ const GAMES: { id: GameType; label: string; icon: string; desc: string }[] = [
 interface Props {
   onStart: (rounds: number, difficulty: Difficulty, gameType: GameType, region?: Region, endless?: boolean, minPop?: number) => void;
   onFeedback: () => void;
+  // TODO(build order step 7): replace this bare entry with the full featured card (puzzle #,
+  // play/continue/played state, streak, countdown) per DAILY_CHALLENGE.md's "Home" screen spec.
+  onOpenDaily: () => void;
   startError?: string | null;
 }
 
 type Screen = 'home' | 'config';
 
-export default function HomeScreen({ onStart, onFeedback, startError }: Props) {
+export default function HomeScreen({ onStart, onFeedback, onOpenDaily, startError }: Props) {
   const [screen, setScreen] = useState<Screen>('home');
   const [selectedGame, setSelectedGame] = useState<GameType>('flag');
   const [rounds, setRounds] = useState(10);
@@ -160,6 +163,12 @@ export default function HomeScreen({ onStart, onFeedback, startError }: Props) {
     <div className="card home-card">
       <h1 className="home-title">Meridian</h1>
       <p className="home-subtitle">Test your world knowledge</p>
+
+      <button className="game-tile" onClick={onOpenDaily} style={{ marginBottom: 16, width: '100%' }}>
+        <span className="game-tile-icon">🌍</span>
+        <span className="game-tile-label">Meridian Daily</span>
+        <span className="game-tile-desc">4 quick rounds about one mystery country</span>
+      </button>
 
       <p className="round-label-sm">Game Modes</p>
       <div className="game-grid">
