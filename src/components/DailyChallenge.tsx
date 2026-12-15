@@ -4,6 +4,7 @@ import countriesData from '../data/countries.json';
 import dailyPoolMeta from '../data/dailyPoolMeta.json';
 import { useDailyChallenge } from '../hooks/useDailyChallenge';
 import { seedFor, seededShuffle, type DailyRoundEntry } from '../helpers/dailyChallenge';
+import { shuffle } from '../helpers/countryHelpers';
 import FlagGridGame from './FlagGridGame';
 import DailyChallengeResults from './DailyChallengeResults';
 import type { MysteryCountryResult } from './MysteryCountryGame';
@@ -24,7 +25,8 @@ const BY_CCA2 = new Map(ALL_COUNTRIES.map((c) => [c.cca2, c]));
 const META = dailyPoolMeta as { subregionByCca2: Record<string, string>; neighborsByCca2: Record<string, string[]> };
 
 // Round 2 distractors, hardest first: land neighbors, then same subregion, then same region,
-// then everyone else — seeded so every player sees the same grid.
+// then everyone else — the set of 8 is seeded so every player gets the same 9 flags; which cell
+// each one lands in is real randomness (see the shuffle at the end), not part of what's shared.
 function buildFlagGrid(cca2: string, puzzleNo: number): string[] {
   const country = BY_CCA2.get(cca2)!;
   const neighbors = new Set(META.neighborsByCca2[cca2] ?? []);
@@ -45,7 +47,10 @@ function buildFlagGrid(cca2: string, puzzleNo: number): string[] {
     ...seededShuffle(sameRegion, seedFor(puzzleNo, 'round2-region')),
     ...seededShuffle(rest, seedFor(puzzleNo, 'round2-rest')),
   ];
-  return seededShuffle([cca2, ...ordered.slice(0, 8)], seedFor(puzzleNo, 'round2-order'));
+  // The set of 9 flags is seeded (same for every player, same day), but which grid cell each one
+  // lands in is real per-visit randomness — nobody compares "I got it because it was top-left",
+  // so there's nothing to keep fair/shared about cell position specifically.
+  return shuffle([cca2, ...ordered.slice(0, 8)]);
 }
 
 // TODO(build order steps 5-6): replace with PickNeighborsGame and ClosestPopulationGame. This

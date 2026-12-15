@@ -60,7 +60,7 @@ Round 1 is scored by **guess count** (1–5, or X if not solved). Round 2 yields
 ### Round 2 — Flag Grid (pick its flag)
 
 - 9 flags (reuse `FlagGridGame.tsx` with a fixed target); one is today's country.
-- Distractors should be hard: bordering countries first, then same-subregion, then same-region, then everyone else. Seeded so everyone sees the same grid.
+- Distractors should be hard: bordering countries first, then same-subregion, then same-region, then everyone else. The *set* of 8 distractors is seeded so every player gets the same 9 flags that day — but which grid cell each one lands in is ordinary (unseeded) randomness, re-rolled per visit. Cell position isn't part of what needs to be shared/comparable between players, only the flags themselves are.
 - Single pick, matching `FlagGridGame`'s existing single-pick behavior. perfect = correct flag, miss = wrong.
 - `FlagGridGame` currently has no `target` prop — it independently computes both the answer and its own distractors from `pool`/`FALLBACK` via an unseeded `Math.random` shuffle. The daily adds one new, additive, optional prop (a precomputed `targetGrid`) and reuses the existing single-pick `onGuess` callback as-is; practice mode's behavior is unchanged.
 
@@ -147,7 +147,7 @@ puzzleNo    = dayIndex + 1
 
 - No repeats within a cycle. At a cycle boundary, if the new cycle's first country equals the previous cycle's last, swap it with the next one.
 - Local date (rolls over at the player's midnight). Compute `dayIndex` from calendar dates, not milliseconds, to avoid DST off-by-one errors.
-- **No `Math.random` in the daily flow.** All randomness (distractors, neighbor, bag, option order) derives from `puzzleNo` plus a per-round salt.
+- **No `Math.random` in the daily flow** for anything that needs to be the same for every player: which distractors/neighbors/bag members are chosen derives from `puzzleNo` plus a per-round salt. The one deliberate exception is round 2's flag *grid-cell order* — the set of 9 flags is seeded, but which cell each one appears in is ordinary unseeded randomness, since cell position isn't something players compare and doesn't need to be reproducible.
 - **Nothing per-day is stored or served.** Every device runs the same code on the same data with the same seed, so everyone computes identical rounds. Consequence: deploying changes to the pool, data, or selection code changes what players see. Deploy such changes only when they take effect from a future puzzle, never mid-day.
 
 ---
