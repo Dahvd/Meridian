@@ -4,7 +4,8 @@ import L from 'leaflet';
 import 'leaflet/dist/leaflet.css';
 import type { Country } from '../types/country';
 import { getFlagUrl } from '../helpers/countryHelpers';
-import { CLUES_EVERY, buildRow, cluesFor, formatArea, formatPop, tileColor, type Dir, type GuessRow } from '../helpers/countryCompare';
+import { buildRow, cluesFor, formatArea, formatPop, tileColor, type Dir, type GuessRow } from '../helpers/countryCompare';
+import { ROUND1_MAX_GUESSES } from '../helpers/dailyChallenge';
 import SearchInput from './SearchInput';
 
 type GeoFeature = GeoJSON.Feature<GeoJSON.Geometry, { ISO_A2: string; ISO_A2_EH: string }>;
@@ -20,7 +21,10 @@ function Arrow({ dir }: { dir: Dir }) {
 }
 
 const STYLE_SILHOUETTE: L.PathOptions = { fillColor: '#1c1917', fillOpacity: 1, color: '#1c1917', weight: 1 };
-const MAX_GUESSES = 6;
+// A clue unlocks after every guess (not every 3rd, like practice mode's Countryle) — only
+// ROUND1_MAX_GUESSES guesses total here. "Region" is dropped: the comparison grid already shows
+// it directly (in green) the moment a guess's region matches, so a separate clue would be redundant.
+const DAILY_CLUES_EVERY = 1;
 
 export interface MysteryCountryResult {
   guessCount: number | 'X';
@@ -42,7 +46,7 @@ export default function MysteryCountryGame({ country, currentRound, totalRounds,
   const guessesRef = useRef<HTMLDivElement>(null);
   const mapRef = useRef<L.Map | null>(null);
   const progress = ((currentRound + 1) / totalRounds) * 100;
-  const allClues = cluesFor(country);
+  const allClues = cluesFor(country).filter((clue) => clue.label !== 'Region');
 
   useEffect(() => {
     fetch(`${import.meta.env.BASE_URL}countries.geojson`).then((r) => r.json()).then(setGeoData);
@@ -60,8 +64,8 @@ export default function MysteryCountryGame({ country, currentRound, totalRounds,
     mapRef.current.fitBounds(layer.getBounds().pad(0.3));
   }, [geoData, country.cca2]);
 
-  const unlockedClues = allClues.slice(0, Math.floor(rows.length / CLUES_EVERY));
-  const nextClueIn = rows.length === 0 ? CLUES_EVERY : CLUES_EVERY - (rows.length % CLUES_EVERY);
+  const unlockedClues = allClues.slice(0, Math.floor(rows.length / DAILY_CLUES_EVERY));
+  const nextClueIn = rows.length === 0 ? DAILY_CLUES_EVERY : DAILY_CLUES_EVERY - (rows.length % DAILY_CLUES_EVERY);
   const moreCluesAvailable = unlockedClues.length < allClues.length;
   const done = finalResult !== null;
 
@@ -73,7 +77,7 @@ export default function MysteryCountryGame({ country, currentRound, totalRounds,
     setGuessedCodes((prev) => new Set(prev).add(picked.cca2));
     if (picked.cca2 === country.cca2) {
       setFinalResult(nextRows.length);
-    } else if (nextRows.length >= MAX_GUESSES) {
+    } else if (nextRows.length >= ROUND1_MAX_GUESSES) {
       setFinalResult('X');
     }
   }
@@ -163,7 +167,8 @@ export default function MysteryCountryGame({ country, currentRound, totalRounds,
         <>
           <div className="prog-about">
             <div className="prog-about-header">
-              <img src={getFlagUrl(country.cca2)} alt={`Flag of ${country.name.common}`} className="prog-about-flag" />
+              {/* No flag here on purpose — round 2 asks the player to pick this country's flag
+                  out of a grid, and showing it now would make that a memory check instead. */}
               <div className="prog-about-names">
                 <p className="prog-about-country">{country.name.common}</p>
                 {country.name.official !== country.name.common && (
@@ -196,7 +201,7 @@ export default function MysteryCountryGame({ country, currentRound, totalRounds,
           <p className="prog-guesses-left">
             {moreCluesAvailable
               ? `Next clue in ${nextClueIn} guess${nextClueIn !== 1 ? 'es' : ''}`
-              : `${rows.length} of ${MAX_GUESSES} guesses used`}
+              : `${rows.length} of ${ROUND1_MAX_GUESSES} guesses used`}
           </p>
         </>
       )}

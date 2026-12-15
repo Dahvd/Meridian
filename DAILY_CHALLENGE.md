@@ -46,15 +46,15 @@ Suggested files (adapt as needed):
 
 ## The rounds
 
-Round 1 is scored by **guess count** (1–6, or X if not solved). Round 2 yields `perfect` or `miss` (single pick). Rounds 3–4 each yield `perfect`, `partial`, or `miss`.
+Round 1 is scored by **guess count** (1–3, or X if not solved). Round 2 yields `perfect` or `miss` (single pick). Rounds 3–4 each yield `perfect`, `partial`, or `miss`.
 
 ### Round 1 — Mystery Country (identify it)
 
-- Show today's outline plus a Countryle-style clue grid. Each guess adds a row comparing the guess to the answer on: **region, hemisphere, population, area, borders** (reuse `ProgressiveGame`'s comparison logic and indicators — `buildRow`/`compareNum`/`getHemisphere` in `ProgressiveGame.tsx` are already module-level, state-independent functions; they just need an `export` added since they're currently module-private).
-- Type-to-search input. **Max 6 guesses.**
+- Show today's outline plus a Countryle-style clue grid. Each guess adds a row comparing the guess to the answer on: **region, hemisphere, population, area, borders** (reuse `ProgressiveGame`'s comparison logic and indicators — `buildRow`/`compareNum`/`getHemisphere`/`cluesFor`/etc. live in a shared `src/helpers/countryCompare.ts`, extracted from `ProgressiveGame.tsx` so both it and `MysteryCountryGame.tsx` can import them — a plain export from a component file isn't viable, since the `react-refresh` lint rule blocks exporting non-components from a component file).
+- Type-to-search input. **Max 3 guesses.** A clue unlocks after *every* guess (not every 3rd, like practice mode's Countryle) — one extra clue to inform each of your remaining guesses. The clue ladder drops **Region**: the comparison grid already reveals it directly (in green) the instant a guess's region matches, so a dedicated clue for it would be redundant. That leaves population, capital-first-letter, language, and capital, in that order — in practice only the first two are ever reached within 3 guesses.
 - An **"I don't know"** button ends the round early as a miss.
-- Scoring: the number of guesses used (1–6), or X if not solved or skipped. No perfect/partial bucketing.
-- Afterward, reveal the country name and flag either way.
+- Scoring: the number of guesses used (1–3), or X if not solved or skipped. No perfect/partial bucketing.
+- Afterward, reveal the country name only — **no flag**. Round 2 immediately asks the player to pick this country's flag out of a grid; showing the flag here first would turn that into a memory check instead of an actual flag-knowledge test.
 
 ### Round 2 — Flag Grid (pick its flag)
 
@@ -103,9 +103,9 @@ Round 1 is scored by **guess count** (1–6, or X if not solved). Round 2 yields
 - **Borders are cca3 codes, but `Country` has no `cca3` field.** Build a cca3 → cca2 map from `countries.geojson` (`ADM0_A3` / `ISO_A3`, ignoring `-99`). This resolves every neighbor that matters, since round 3 options must be on the map anyway. Unresolvable codes are microstates or territories outside the map data and are simply dropped — see the pool section for the current list, recomputed against the 50m data (it will differ from the 110m-era list since 50m includes more small territories).
 - **No-land-neighbor pool countries** take the round 3 fallback — see the pool section for the current list, recomputed against the 50m data.
 - **`region` has 6 values** in the country data (Africa, Americas, Asia, Europe, Oceania, **Antarctic**), not 5 — but `Antarctic` never appears for any country that actually passes pool eligibility (no real capital/population), so in practice only 5 values matter for the pool. The pool-generation script asserts no `Antarctic`-region country is ever selected, as a guard against this assumption silently breaking later. For "nearby" choices (round 3 distractors, round 3 island fallback, round 4 bag, flag distractors), use Natural Earth's `SUBREGION` from the geojson (e.g. "South America", "Melanesia"), widening to `region` when a subregion has too few countries. Precompute a cca2 → subregion map in the pool script.
-- **Round 1 must hide two things `ProgressiveGame` currently shows on reveal:** the borders list and the Wikipedia summary (it often names neighbors, which gives away round 3). Both are isolated from the guess-scoring logic — the borders list is a plain render on `done || revealed`, and the Wikipedia fetch is a separate `useEffect` keyed off the same condition — so both can be gated behind a new prop (e.g. `isDailyMode`) without touching practice mode's guess logic. The Wikipedia fetch also isn't needed in the daily.
+- **Round 1 must hide two things `ProgressiveGame` shows on reveal:** the borders list and the Wikipedia summary (it often names neighbors, which gives away round 3). `MysteryCountryGame.tsx` is its own component (not `ProgressiveGame` plus a mode flag), built by combining `SilhouetteGame`'s outline rendering with the shared comparison helpers from `countryCompare.ts` — it simply never includes the borders-list render or the Wikipedia `useEffect` in the first place, so there's nothing to gate.
 - **The clue grid shows the target's border count.** So in round 3, don't always include every neighbor: pick a seeded number of real neighbors between 1 and min(4, total). Otherwise the count tells the player how many to select.
-- **`ProgressiveGame` unlocks extra clues every 3 guesses** (`cluesFor`: region, population, capital first letter, language, capital, with `CLUES_EVERY = 3`). With a 6-guess limit, region unlocks after guess 3 and population after guess 6. Keep this; it fits the hint ladder.
+- **`ProgressiveGame` (practice mode) unlocks extra clues every 3 guesses** (`cluesFor`: region, population, capital first letter, language, capital, with `CLUES_EVERY = 3`). `MysteryCountryGame` (the daily's round 1) uses its own `DAILY_CLUES_EVERY = 1` instead — one clue per guess, over only 3 guesses — and filters `Region` out of `cluesFor`'s output since the grid already shows it. Practice mode's cadence is untouched.
 - **`FlagGridGame` picks its own distractors with an unseeded shuffle and allows one pick.** Add an optional `targetGrid` prop for a precomputed grid, used only by the daily; practice behavior (including single-pick) stays unchanged.
 - **`SilhouetteGame` is safe as an opener:** it renders no tile layer, draws only the target feature (filtered out of the full geojson by cca2), and fits to its own bounds via Leaflet's `fitBounds` — so it shows no location or scale reference.
 
@@ -190,13 +190,15 @@ No combined score. Share is available only once the run is finished.
 
 ```
 Meridian Daily #42 🌍
-🧭 2/6
+🧭 2/3
 🟩🟨🟩
 🔥 6
 https://dahvd.github.io/Meridian/
 ```
 
-If round 1 wasn't solved: `🧭 X/6`. The share text never contains any country name or other answer.
+(Round 2's emoji is always 🟩 or 🟥, never 🟨, since it's a single pick with no partial.)
+
+If round 1 wasn't solved: `🧭 X/3`. The share text never contains any country name or other answer.
 
 ---
 

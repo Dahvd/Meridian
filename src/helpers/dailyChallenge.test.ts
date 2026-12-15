@@ -225,12 +225,12 @@ describe('share text', () => {
 
   it('formats a solved round 1 with its guess count', () => {
     const text = buildShareText(run(2, 'perfect', 'partial', 'miss'), streak);
-    expect(text).toBe('Meridian Daily #42 🌍\n🧭 2/6\n🟩🟨🟥\n🔥 6\nhttps://dahvd.github.io/Meridian/');
+    expect(text).toBe('Meridian Daily #42 🌍\n🧭 2/3\n🟩🟨🟥\n🔥 6\nhttps://dahvd.github.io/Meridian/');
   });
 
   it('formats an unsolved round 1 as X', () => {
     const text = buildShareText(run('X', 'perfect', 'perfect', 'perfect'), streak);
-    expect(text.split('\n')[1]).toBe('🧭 X/6');
+    expect(text.split('\n')[1]).toBe('🧭 X/3');
   });
 
   it('covers every round 2-4 result combination without throwing', () => {

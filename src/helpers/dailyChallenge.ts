@@ -8,7 +8,8 @@ import pool from '../data/dailyPool.json';
 
 export type RoundResult = 'perfect' | 'partial' | 'miss';
 
-// Round 1 is scored by guess count (1-6) or 'X' if unsolved/skipped, not perfect/partial/miss.
+// Round 1 is scored by guess count (1-ROUND1_MAX_GUESSES) or 'X' if unsolved/skipped, not
+// perfect/partial/miss.
 export type DailyRoundEntry =
   | { round: 1; result: number | 'X'; detail: unknown }
   | { round: 2 | 3 | 4; result: RoundResult; detail: unknown };
@@ -30,6 +31,7 @@ export type StreakState = {
 // Fixed at the day this feature is built; update to the real ship date before the daily goes live.
 export const LAUNCH_DATE = '2026-10-14';
 export const TOTAL_ROUNDS = 4;
+export const ROUND1_MAX_GUESSES = 3;
 export const SHARE_URL = 'https://dahvd.github.io/Meridian/';
 
 export const dailyPool: string[] = pool;
@@ -216,7 +218,7 @@ const RESULT_EMOJI: Record<RoundResult, string> = { perfect: '🟩', partial: '�
 
 export function buildShareText(run: DailyRunState, streak: StreakState, shareUrl: string = SHARE_URL): string {
   const round1 = run.rounds.find((r) => r.round === 1);
-  const guessLine = round1 && round1.round === 1 ? `🧭 ${round1.result}/6` : '🧭 X/6';
+  const guessLine = round1 && round1.round === 1 ? `🧭 ${round1.result}/${ROUND1_MAX_GUESSES}` : `🧭 X/${ROUND1_MAX_GUESSES}`;
   const emojiRow = run.rounds
     .filter((r): r is Extract<DailyRoundEntry, { round: 2 | 3 | 4 }> => r.round !== 1)
     .map((r) => RESULT_EMOJI[r.result])

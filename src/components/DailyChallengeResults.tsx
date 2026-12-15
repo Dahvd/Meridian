@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import type { Country, EnrichedCountry, FactbookFacts } from '../types/country';
 import { getFlagUrl } from '../helpers/countryHelpers';
-import { buildShareText, seedFor, type DailyRunState, type StreakState, type RoundResult } from '../helpers/dailyChallenge';
+import { buildShareText, seedFor, ROUND1_MAX_GUESSES, type DailyRunState, type StreakState, type RoundResult } from '../helpers/dailyChallenge';
 
 const ROUND_LABELS = ['Mystery Country', 'Flag Grid', 'Pick Its Neighbors', 'Closest Population'];
 const RESULT_EMOJI: Record<RoundResult, string> = { perfect: '🟩', partial: '🟨', miss: '🟥' };
@@ -102,7 +102,7 @@ export default function DailyChallengeResults({ run, streak, country, onClose }:
       <p style={{ fontSize: '1.4em', letterSpacing: '0.1em' }}>
         {run.rounds.map((r, i) =>
           r.round === 1 ? (
-            <span key={i} title={ROUND_LABELS[0]}>🧭 {r.result}/6{' '}</span>
+            <span key={i} title={ROUND_LABELS[0]}>🧭 {r.result}/{ROUND1_MAX_GUESSES}{' '}</span>
           ) : (
             <span key={i} title={ROUND_LABELS[r.round - 1]}>{RESULT_EMOJI[r.result]}</span>
           ),
@@ -113,7 +113,7 @@ export default function DailyChallengeResults({ run, streak, country, onClose }:
         {run.rounds.map((r, i) => (
           <li key={i} className="round-label-sm" style={{ display: 'flex', justifyContent: 'space-between', padding: '4px 0' }}>
             <span>{ROUND_LABELS[r.round - 1]}</span>
-            <span>{r.round === 1 ? `${r.result}/6` : RESULT_EMOJI[r.result]}</span>
+            <span>{r.round === 1 ? `${r.result}/${ROUND1_MAX_GUESSES}` : RESULT_EMOJI[r.result]}</span>
           </li>
         ))}
       </ul>
