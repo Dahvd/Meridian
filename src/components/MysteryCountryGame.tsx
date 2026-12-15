@@ -185,6 +185,7 @@ export default function MysteryCountryGame({ country, currentRound, totalRounds,
           {finalResult === 'X' && (
             <>
               <div className="prog-divider" />
+              <p className="prog-answer-label">Not solved — here's the answer</p>
               <StatRow flag="mystery" name={country.name.common} tiles={tilesForAnswer(country)} />
             </>
           )}

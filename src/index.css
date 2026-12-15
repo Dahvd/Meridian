@@ -1265,6 +1265,14 @@ body {
   text-align: center;
   margin-top: 8px;
 }
+.prog-answer-label {
+  font-size: 0.78rem;
+  font-weight: 700;
+  color: var(--incorrect);
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  margin: 2px 2px 6px;
+}
 .prog-divider {
   height: 1px;
   background: var(--border-light);
