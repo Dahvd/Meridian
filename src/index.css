@@ -1171,11 +1171,11 @@ body {
 }
 .prog-header-row {
   display: grid;
-  grid-template-columns: 1fr 72px 76px 64px 64px 56px;
+  grid-template-columns: 1fr 60px 64px 54px 54px 40px;
   gap: 5px;
   margin-bottom: 6px;
   padding: 0 2px;
-  min-width: 420px;
+  min-width: 440px;
 }
 .prog-col-label {
   font-size: 0.68rem;
@@ -1195,10 +1195,10 @@ body {
 }
 .prog-row {
   display: grid;
-  grid-template-columns: 1fr 72px 76px 64px 64px 56px;
+  grid-template-columns: 1fr 60px 64px 54px 54px 40px;
   gap: 5px;
   align-items: center;
-  min-width: 420px;
+  min-width: 440px;
 }
 .prog-country-name {
   display: flex;
@@ -1210,10 +1210,9 @@ body {
   min-width: 0;
 }
 .prog-country-name > span {
-  overflow: hidden;
-  white-space: nowrap;
-  text-overflow: ellipsis;
   min-width: 0;
+  line-height: 1.15;
+  overflow-wrap: anywhere;
 }
 .prog-flag {
   width: 24px;
@@ -1221,6 +1220,20 @@ body {
   object-fit: cover;
   border-radius: 2px;
   flex-shrink: 0;
+}
+.prog-flag-mystery {
+  width: 24px;
+  height: 16px;
+  border-radius: 2px;
+  flex-shrink: 0;
+  background: #9ca3af;
+  color: #1c1917;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 10px;
+  font-weight: 800;
+  line-height: 1;
 }
 .prog-tile {
   height: 48px;

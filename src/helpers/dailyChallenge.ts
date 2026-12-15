@@ -31,7 +31,7 @@ export type StreakState = {
 // Fixed at the day this feature is built; update to the real ship date before the daily goes live.
 export const LAUNCH_DATE = '2026-10-14';
 export const TOTAL_ROUNDS = 4;
-export const ROUND1_MAX_GUESSES = 3;
+export const ROUND1_MAX_GUESSES = 5;
 export const SHARE_URL = 'https://dahvd.github.io/Meridian/';
 
 export const dailyPool: string[] = pool;

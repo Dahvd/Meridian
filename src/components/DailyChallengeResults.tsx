@@ -49,9 +49,10 @@ interface Props {
   streak: StreakState;
   country: Country;
   onClose: () => void;
+  resetDaily: () => void;
 }
 
-export default function DailyChallengeResults({ run, streak, country, onClose }: Props) {
+export default function DailyChallengeResults({ run, streak, country, onClose, resetDaily }: Props) {
   const [fact, setFact] = useState<{ label: string; value: string } | null>(null);
   const [copyState, setCopyState] = useState<'idle' | 'copied' | 'fallback'>('idle');
 
@@ -129,6 +130,9 @@ export default function DailyChallengeResults({ run, streak, country, onClose }:
       )}
 
       <button className="back-btn" style={{ marginTop: 16 }} onClick={onClose}>Main Menu</button>
+      {import.meta.env.DEV && (
+        <button className="back-btn" style={{ marginTop: 16 }} onClick={resetDaily}>Reset daily data (dev)</button>
+      )}
     </div>
   );
 }

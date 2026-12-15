@@ -4,7 +4,7 @@ import L from 'leaflet';
 import 'leaflet/dist/leaflet.css';
 import type { Country } from '../types/country';
 import { getFlagUrl } from '../helpers/countryHelpers';
-import { buildRow, cluesFor, formatArea, formatPop, tileColor, type Dir, type GuessRow } from '../helpers/countryCompare';
+import { buildRow, cluesFor, formatArea, formatPop, getHemisphere, tileColor, type Dir, type GuessRow } from '../helpers/countryCompare';
 import { ROUND1_MAX_GUESSES } from '../helpers/dailyChallenge';
 import SearchInput from './SearchInput';
 
@@ -20,11 +20,60 @@ function Arrow({ dir }: { dir: Dir }) {
   return <span className="prog-arrow">{dir === 'higher' ? '↑' : '↓'}</span>;
 }
 
+interface Tile { bg: string; text: string; dir?: Dir }
+
+// Shared by both a guess row (comparison-colored tiles) and the final answer row (all green) —
+// keeps the two visually identical instead of two near-duplicate blocks of JSX.
+// flag is 'mystery' for the target's own row (whether that's a correct final guess or the
+// appended answer row) — round 2 asks the player to pick this country's flag out of a grid, so
+// its real flag must never appear here, in either outcome. Wrong guesses still show their own
+// (non-target) flag normally, since that's not a spoiler.
+function StatRow({ flag, name, tiles }: { flag: string | 'mystery'; name: string; tiles: Tile[] }) {
+  return (
+    <div className="prog-row">
+      <span className="prog-country-name">
+        {flag === 'mystery'
+          ? <span className="prog-flag-mystery" aria-hidden="true">?</span>
+          : <img src={getFlagUrl(flag)} alt="" className="prog-flag" />}
+        <span>{name}</span>
+      </span>
+      {tiles.map((t, i) => (
+        <div key={i} className="prog-tile" style={{ background: t.bg }}>
+          {t.dir && <Arrow dir={t.dir} />}
+          {t.text && <span className="prog-tile-text">{t.text}</span>}
+        </div>
+      ))}
+    </div>
+  );
+}
+
+function tilesForRow(row: GuessRow): Tile[] {
+  return [
+    { bg: tileColor('exact', row.regionMatch), text: row.country.region },
+    { bg: tileColor('exact', row.hemisphereMatch), text: row.hemisphere === 'N' ? 'Northern' : row.hemisphere === 'S' ? 'Southern' : '?' },
+    { bg: tileColor(row.popClose, row.popDir === 'match'), text: formatPop(row.country.population), dir: row.popDir },
+    { bg: tileColor(row.areaClose, row.areaDir === 'match'), text: row.country.area ? formatArea(row.country.area) : '', dir: row.areaDir },
+    { bg: tileColor(row.bordersClose, row.bordersDir === 'match'), text: `${row.country.borders.length}`, dir: row.bordersDir },
+  ];
+}
+
+// The reveal's own row, shown however the round ends — always correct, so every tile is green.
+function tilesForAnswer(country: Country): Tile[] {
+  const hemi = getHemisphere(country);
+  return [
+    { bg: 'var(--correct)', text: country.region },
+    { bg: 'var(--correct)', text: hemi === 'N' ? 'Northern' : hemi === 'S' ? 'Southern' : '?' },
+    { bg: 'var(--correct)', text: formatPop(country.population) },
+    { bg: 'var(--correct)', text: country.area ? formatArea(country.area) : '?' },
+    { bg: 'var(--correct)', text: `${country.borders.length}` },
+  ];
+}
+
 const STYLE_SILHOUETTE: L.PathOptions = { fillColor: '#1c1917', fillOpacity: 1, color: '#1c1917', weight: 1 };
-// A clue unlocks after every guess (not every 3rd, like practice mode's Countryle) — only
-// ROUND1_MAX_GUESSES guesses total here. "Region" is dropped: the comparison grid already shows
-// it directly (in green) the moment a guess's region matches, so a separate clue would be redundant.
-const DAILY_CLUES_EVERY = 1;
+// A single clue — the capital's first letter — unlocks after guess 3, out of ROUND1_MAX_GUESSES
+// total. No cascading ladder like practice mode's Countryle: with this few guesses, one well-timed
+// hint is enough, and a "Region" clue would be redundant with the grid's own region tile anyway.
+const CLUE_AFTER_GUESS = 3;
 
 export interface MysteryCountryResult {
   guessCount: number | 'X';
@@ -46,7 +95,7 @@ export default function MysteryCountryGame({ country, currentRound, totalRounds,
   const guessesRef = useRef<HTMLDivElement>(null);
   const mapRef = useRef<L.Map | null>(null);
   const progress = ((currentRound + 1) / totalRounds) * 100;
-  const allClues = cluesFor(country).filter((clue) => clue.label !== 'Region');
+  const capitalClue = cluesFor(country).find((clue) => clue.label === 'Capital starts with');
 
   useEffect(() => {
     fetch(`${import.meta.env.BASE_URL}countries.geojson`).then((r) => r.json()).then(setGeoData);
@@ -64,10 +113,8 @@ export default function MysteryCountryGame({ country, currentRound, totalRounds,
     mapRef.current.fitBounds(layer.getBounds().pad(0.3));
   }, [geoData, country.cca2]);
 
-  const unlockedClues = allClues.slice(0, Math.floor(rows.length / DAILY_CLUES_EVERY));
-  const nextClueIn = rows.length === 0 ? DAILY_CLUES_EVERY : DAILY_CLUES_EVERY - (rows.length % DAILY_CLUES_EVERY);
-  const moreCluesAvailable = unlockedClues.length < allClues.length;
   const done = finalResult !== null;
+  const clueUnlocked = rows.length >= CLUE_AFTER_GUESS;
 
   function handleSearch(picked: Country) {
     if (done) return;
@@ -127,39 +174,20 @@ export default function MysteryCountryGame({ country, currentRound, totalRounds,
         </div>
 
         <div className="prog-guesses" ref={guessesRef}>
-          {rows.map((row, i) => {
-            const regionBg = tileColor('exact', row.regionMatch);
-            const hemiBg = tileColor('exact', row.hemisphereMatch);
-            const popBg = tileColor(row.popClose, row.popDir === 'match');
-            const areaBg = tileColor(row.areaClose, row.areaDir === 'match');
-            const bordersBg = tileColor(row.bordersClose, row.bordersDir === 'match');
-            return (
-              <div key={i} className="prog-row">
-                <span className="prog-country-name">
-                  <img src={getFlagUrl(row.country.cca2)} alt="" className="prog-flag" />
-                  <span>{row.country.name.common}</span>
-                </span>
-                <div className="prog-tile" style={{ background: regionBg }}>
-                  <span className="prog-tile-text">{row.country.region}</span>
-                </div>
-                <div className="prog-tile" style={{ background: hemiBg }}>
-                  <span className="prog-tile-text">{row.hemisphere === 'N' ? 'Northern' : row.hemisphere === 'S' ? 'Southern' : '?'}</span>
-                </div>
-                <div className="prog-tile" style={{ background: popBg }}>
-                  <Arrow dir={row.popDir} />
-                  <span className="prog-tile-text">{formatPop(row.country.population)}</span>
-                </div>
-                <div className="prog-tile" style={{ background: areaBg }}>
-                  <Arrow dir={row.areaDir} />
-                  {row.country.area ? <span className="prog-tile-text">{formatArea(row.country.area)}</span> : null}
-                </div>
-                <div className="prog-tile" style={{ background: bordersBg }}>
-                  <Arrow dir={row.bordersDir} />
-                  <span className="prog-tile-text">{row.country.borders.length}</span>
-                </div>
-              </div>
-            );
-          })}
+          {rows.map((row, i) => (
+            <StatRow
+              key={i}
+              flag={row.country.cca2 === country.cca2 ? 'mystery' : row.country.cca2}
+              name={row.country.name.common}
+              tiles={tilesForRow(row)}
+            />
+          ))}
+          {finalResult === 'X' && (
+            <>
+              <div className="prog-divider" />
+              <StatRow flag="mystery" name={country.name.common} tiles={tilesForAnswer(country)} />
+            </>
+          )}
         </div>
       </div>
 
@@ -187,20 +215,18 @@ export default function MysteryCountryGame({ country, currentRound, totalRounds,
         </>
       ) : (
         <>
-          {unlockedClues.length > 0 && (
+          {clueUnlocked && capitalClue && (
             <div className="clues-unlocked">
-              {unlockedClues.map((clue, i) => (
-                <div key={i} className="clue-row">
-                  <span className="clue-label">{clue.label}</span>
-                  <span className="clue-value">{clue.value}</span>
-                </div>
-              ))}
+              <div className="clue-row">
+                <span className="clue-label">{capitalClue.label}</span>
+                <span className="clue-value">{capitalClue.value}</span>
+              </div>
             </div>
           )}
           <SearchInput key={rows.length} correctCountry={country} onGuess={handleSearch} showReveal={false} delay={0} exclude={guessedCodes} />
           <p className="prog-guesses-left">
-            {moreCluesAvailable
-              ? `Next clue in ${nextClueIn} guess${nextClueIn !== 1 ? 'es' : ''}`
+            {!clueUnlocked
+              ? `Clue in ${CLUE_AFTER_GUESS - rows.length} guess${CLUE_AFTER_GUESS - rows.length !== 1 ? 'es' : ''}`
               : `${rows.length} of ${ROUND1_MAX_GUESSES} guesses used`}
           </p>
         </>

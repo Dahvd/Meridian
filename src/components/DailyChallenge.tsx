@@ -93,7 +93,7 @@ export default function DailyChallenge({ onClose }: Props) {
   }
 
   if (phase === 'results' && run) {
-    return <DailyChallengeResults run={run} streak={streak} country={country} onClose={onClose} />;
+    return <DailyChallengeResults run={run} streak={streak} country={country} onClose={onClose} resetDaily={resetDaily} />;
   }
 
   function handleRound1Result({ guessCount, guesses }: MysteryCountryResult) {
