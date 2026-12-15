@@ -1214,6 +1214,21 @@ body {
   line-height: 1.15;
   overflow-wrap: anywhere;
 }
+.prog-country-text {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+}
+.prog-country-text > span {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.prog-country-official {
+  font-size: 0.72rem;
+  font-weight: 400;
+  font-style: italic;
+  color: var(--text-muted);
+}
 .prog-flag {
   width: 24px;
   height: 16px;

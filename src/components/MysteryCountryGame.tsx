@@ -28,14 +28,23 @@ interface Tile { bg: string; text: string; dir?: Dir }
 // appended answer row) — round 2 asks the player to pick this country's flag out of a grid, so
 // its real flag must never appear here, in either outcome. Wrong guesses still show their own
 // (non-target) flag normally, since that's not a spoiler.
-function StatRow({ flag, name, tiles }: { flag: string | 'mystery'; name: string; tiles: Tile[] }) {
+// official (only ever set on the target's own row) folds the official name into that same line
+// instead of repeating the country name a second time in a separate block below the table.
+function StatRow({ flag, name, official, tiles }: { flag: string | 'mystery'; name: string; official?: string; tiles: Tile[] }) {
   return (
     <div className="prog-row">
       <span className="prog-country-name">
         {flag === 'mystery'
           ? <span className="prog-flag-mystery" aria-hidden="true">?</span>
           : <img src={getFlagUrl(flag)} alt="" className="prog-flag" />}
-        <span>{name}</span>
+        {official ? (
+          <span className="prog-country-text">
+            <span>{name}</span>
+            <span className="prog-country-official">{official}</span>
+          </span>
+        ) : (
+          <span>{name}</span>
+        )}
       </span>
       {tiles.map((t, i) => (
         <div key={i} className="prog-tile" style={{ background: t.bg }}>
@@ -45,6 +54,10 @@ function StatRow({ flag, name, tiles }: { flag: string | 'mystery'; name: string
       ))}
     </div>
   );
+}
+
+function officialNameIfDifferent(country: Country): string | undefined {
+  return country.name.official !== country.name.common ? country.name.official : undefined;
 }
 
 function tilesForRow(row: GuessRow): Tile[] {
@@ -147,6 +160,7 @@ export default function MysteryCountryGame({ country, currentRound, totalRounds,
       <div className="progress-bar-track">
         <div className="progress-bar-fill" style={{ width: `${progress}%` }} />
       </div>
+      {!done && <p className="map-question">Try to guess in {ROUND1_MAX_GUESSES} or less!</p>}
 
       <div className="map-wrap" style={{ marginBottom: 20 }}>
         <MapContainer
@@ -174,46 +188,36 @@ export default function MysteryCountryGame({ country, currentRound, totalRounds,
         </div>
 
         <div className="prog-guesses" ref={guessesRef}>
-          {rows.map((row, i) => (
-            <StatRow
-              key={i}
-              flag={row.country.cca2 === country.cca2 ? 'mystery' : row.country.cca2}
-              name={row.country.name.common}
-              tiles={tilesForRow(row)}
-            />
-          ))}
+          {rows.map((row, i) => {
+            const isTarget = row.country.cca2 === country.cca2;
+            return (
+              <StatRow
+                key={i}
+                flag={isTarget ? 'mystery' : row.country.cca2}
+                name={row.country.name.common}
+                official={isTarget ? officialNameIfDifferent(row.country) : undefined}
+                tiles={tilesForRow(row)}
+              />
+            );
+          })}
           {finalResult === 'X' && (
             <>
               <div className="prog-divider" />
               <p className="prog-answer-label">Not solved — here's the answer</p>
-              <StatRow flag="mystery" name={country.name.common} tiles={tilesForAnswer(country)} />
+              <StatRow flag="mystery" name={country.name.common} official={officialNameIfDifferent(country)} tiles={tilesForAnswer(country)} />
             </>
           )}
         </div>
       </div>
 
       {done ? (
-        <>
-          <div className="prog-about">
-            <div className="prog-about-header">
-              {/* No flag here on purpose — round 2 asks the player to pick this country's flag
-                  out of a grid, and showing it now would make that a memory check instead. */}
-              <div className="prog-about-names">
-                <p className="prog-about-country">{country.name.common}</p>
-                {country.name.official !== country.name.common && (
-                  <p className="prog-about-official">{country.name.official}</p>
-                )}
-              </div>
-            </div>
-          </div>
-          <button
-            className="start-btn"
-            style={{ marginTop: 16 }}
-            onClick={() => onResult({ guessCount: finalResult!, guesses: rows.map((r) => r.country.cca2) })}
-          >
-            Continue
-          </button>
-        </>
+        <button
+          className="start-btn"
+          style={{ marginTop: 16 }}
+          onClick={() => onResult({ guessCount: finalResult!, guesses: rows.map((r) => r.country.cca2) })}
+        >
+          Continue
+        </button>
       ) : (
         <>
           {clueUnlocked && capitalClue && (
