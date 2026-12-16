@@ -537,6 +537,11 @@ body {
   box-shadow: 0 2px 8px rgba(0,0,0,0.12) !important;
 }
 .map-tooltip::before { display: none !important; }
+/* Leaflet 1.9 gives vector layers a focus outline for keyboard accessibility; our map
+   paths have no click behavior, so clicking one just shows a stray box — suppress it. */
+.leaflet-interactive:focus {
+  outline: none;
+}
 @media (max-width: 480px) {
   .map-wrap { height: 280px; }
   .map-card { max-width: 100%; }
