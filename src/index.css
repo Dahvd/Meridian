@@ -1063,6 +1063,21 @@ body {
   cursor: default;
   opacity: 0.75;
 }
+.neighbor-option-btn.result-pick-correct {
+  border-color: #16a34a;
+  background: rgba(22, 163, 74, 0.15);
+  color: #166534;
+}
+.neighbor-option-btn.result-pick-missed {
+  border-color: #b45309;
+  background: rgba(180, 83, 9, 0.12);
+  color: #92400e;
+}
+.neighbor-option-btn.result-pick-wrong {
+  border-color: #991b1b;
+  background: rgba(153, 27, 27, 0.12);
+  color: #7f1d1d;
+}
 
 /* Streak toggle */
 .streak-toggle-row {

@@ -139,6 +139,25 @@ export default function PickNeighborsGame({ country, options, correctOptions, is
             {wrongPickCount > 0 && <>, <span className="result-wrong">{wrongPickCount} wrong</span></>}
             {missedCount > 0 && <>, <span className="result-missed">{missedCount} missed</span></>}
           </p>
+          <div className="neighbor-grid">
+            {options.map((code) => {
+              const c = BY_CCA2.get(code);
+              const isPicked = picks.has(code);
+              const isCorrect = correctSet.has(code);
+              const resultClass = isCorrect && isPicked
+                ? 'result-pick-correct'
+                : isCorrect && !isPicked
+                  ? 'result-pick-missed'
+                  : !isCorrect && isPicked
+                    ? 'result-pick-wrong'
+                    : '';
+              return (
+                <div key={code} className={`neighbor-option-btn${resultClass ? ` ${resultClass}` : ''}`}>
+                  {c?.name.common ?? code}
+                </div>
+              );
+            })}
+          </div>
           <div className="map-wrap" style={{ marginBottom: 12 }}>
             <MapContainer
               ref={mapRef}
