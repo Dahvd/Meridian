@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import type { Country, EnrichedCountry, FactbookFacts } from '../types/country';
 import { getFlagUrl } from '../helpers/countryHelpers';
-import { buildShareText, seedFor, ROUND1_MAX_GUESSES, type DailyRunState, type StreakState, type RoundResult } from '../helpers/dailyChallenge';
+import { buildShareText, seedFor, timeUntilNextLocalMidnight, ROUND1_MAX_GUESSES, type DailyRunState, type StreakState, type RoundResult } from '../helpers/dailyChallenge';
 
 const ROUND_LABELS = ['Mystery Country', 'Flag Grid', 'Pick Its Neighbors', 'Closest Population'];
 const RESULT_EMOJI: Record<RoundResult, string> = { perfect: '🟩', partial: '🟨', miss: '🟥' };
@@ -26,15 +26,6 @@ function loadEnrichedByCca2(): Promise<Map<string, EnrichedCountry>> {
     );
   }
   return enrichedByCca2Promise;
-}
-
-function timeUntilNextLocalMidnight(): string {
-  const now = new Date();
-  const nextMidnight = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1);
-  const ms = nextMidnight.getTime() - now.getTime();
-  const hours = Math.floor(ms / 3_600_000);
-  const minutes = Math.floor((ms % 3_600_000) / 60_000);
-  return `${hours}h ${minutes}m`;
 }
 
 function pickFact(country: EnrichedCountry, puzzleNo: number): { label: string; value: string } | null {

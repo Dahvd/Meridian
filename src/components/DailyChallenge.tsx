@@ -2,7 +2,7 @@ import { lazy, Suspense, useMemo } from 'react';
 import type { Country } from '../types/country';
 import countriesData from '../data/countries.json';
 import dailyPoolMeta from '../data/dailyPoolMeta.json';
-import { useDailyChallenge } from '../hooks/useDailyChallenge';
+import type { DailyChallengeState } from '../hooks/useDailyChallenge';
 import {
   seedFor,
   seededShuffle,
@@ -158,12 +158,23 @@ function buildPopulationRound(cca2: string, puzzleNo: number): PopulationRoundDa
   return { options: codes, closestCca2: ranked[0].cca2, secondClosestCca2: ranked[1].cca2 };
 }
 
-interface Props {
+interface Props extends DailyChallengeState {
   onClose: () => void;
 }
 
-export default function DailyChallenge({ onClose }: Props) {
-  const { phase, puzzleNo, cca2, run, streak, roundIndex, totalRounds, start, submitRound, resetDaily } = useDailyChallenge();
+export default function DailyChallenge({
+  onClose,
+  phase,
+  puzzleNo,
+  cca2,
+  run,
+  streak,
+  roundIndex,
+  totalRounds,
+  start,
+  submitRound,
+  resetDaily,
+}: Props) {
   const country = BY_CCA2.get(cca2);
   const flagGrid = useMemo(() => buildFlagGrid(cca2, puzzleNo), [cca2, puzzleNo]);
   const neighborRound = useMemo(() => buildNeighborRound(cca2, puzzleNo), [cca2, puzzleNo]);

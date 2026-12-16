@@ -1,5 +1,8 @@
 import { useState } from 'react';
 import type { Difficulty, GameType, Region } from '../hooks/useGameLogic';
+import type { DailyPhase } from '../hooks/useDailyChallenge';
+import type { DailyRunState, StreakState } from '../helpers/dailyChallenge';
+import { buildEmojiRow, timeUntilNextLocalMidnight } from '../helpers/dailyChallenge';
 
 const REGIONS: { id: Region; label: string }[] = [
   { id: 'all',      label: 'World' },
@@ -26,15 +29,17 @@ const GAMES: { id: GameType; label: string; icon: string; desc: string }[] = [
 interface Props {
   onStart: (rounds: number, difficulty: Difficulty, gameType: GameType, region?: Region, endless?: boolean, minPop?: number) => void;
   onFeedback: () => void;
-  // TODO(build order step 7): replace this bare entry with the full featured card (puzzle #,
-  // play/continue/played state, streak, countdown) per DAILY_CHALLENGE.md's "Home" screen spec.
   onOpenDaily: () => void;
   startError?: string | null;
+  dailyPhase: DailyPhase;
+  dailyPuzzleNo: number;
+  dailyRun: DailyRunState | null;
+  dailyStreak: StreakState;
 }
 
 type Screen = 'home' | 'config';
 
-export default function HomeScreen({ onStart, onFeedback, onOpenDaily, startError }: Props) {
+export default function HomeScreen({ onStart, onFeedback, onOpenDaily, startError, dailyPhase, dailyPuzzleNo, dailyRun, dailyStreak }: Props) {
   const [screen, setScreen] = useState<Screen>('home');
   const [selectedGame, setSelectedGame] = useState<GameType>('flag');
   const [rounds, setRounds] = useState(10);
@@ -164,13 +169,22 @@ export default function HomeScreen({ onStart, onFeedback, onOpenDaily, startErro
       <h1 className="home-title">Meridian</h1>
       <p className="home-subtitle">Test your world knowledge</p>
 
-      <button className="game-tile" onClick={onOpenDaily} style={{ marginBottom: 16, width: '100%' }}>
+      <button className="game-tile daily-tile" onClick={onOpenDaily} style={{ marginBottom: 16, width: '100%' }}>
         <span className="game-tile-icon">🌍</span>
-        <span className="game-tile-label">Meridian Daily</span>
-        <span className="game-tile-desc">4 quick rounds about one mystery country</span>
+        <span className="game-tile-label">
+          Meridian Daily #{dailyPuzzleNo}
+          {dailyStreak.current > 0 && <span className="daily-streak-badge">🔥 {dailyStreak.current}</span>}
+        </span>
+        <span className="game-tile-desc">
+          {dailyPhase === 'results' && dailyRun
+            ? <>✓ Played — {buildEmojiRow(dailyRun)} · next puzzle in {timeUntilNextLocalMidnight()}</>
+            : dailyPhase === 'playing'
+              ? 'Continue — 4 quick rounds about one mystery country'
+              : '4 quick rounds about one mystery country'}
+        </span>
       </button>
 
-      <p className="round-label-sm">Game Modes</p>
+      <p className="round-label-sm">Practice</p>
       <div className="game-grid">
         {GAMES.map(g => (
           <button key={g.id} className="game-tile" onClick={() => selectGame(g.id)}>

@@ -269,3 +269,25 @@ export function buildShareText(run: DailyRunState, streak: StreakState, shareUrl
     .join('');
   return `Meridian Daily #${run.puzzleNo} 🌍\n${guessLine}\n${emojiRow}\n🔥 ${streak.current}\n${shareUrl}`;
 }
+
+// A compact one-line summary for the Home screen's featured card once today's run is finished —
+// same guess-count + emoji-row shape as buildShareText, without the share URL/streak lines.
+export function buildEmojiRow(run: DailyRunState): string {
+  const round1 = run.rounds.find((r) => r.round === 1);
+  const guessPart = round1 && round1.round === 1 ? `🧭 ${round1.result}/${ROUND1_MAX_GUESSES}` : `🧭 X/${ROUND1_MAX_GUESSES}`;
+  const rest = run.rounds
+    .filter((r): r is Extract<DailyRoundEntry, { round: 2 | 3 | 4 }> => r.round !== 1)
+    .map((r) => RESULT_EMOJI[r.result])
+    .join('');
+  return `${guessPart} ${rest}`;
+}
+
+// Shared by the results screen and the Home card's post-finish countdown.
+export function timeUntilNextLocalMidnight(): string {
+  const now = new Date();
+  const nextMidnight = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1);
+  const ms = nextMidnight.getTime() - now.getTime();
+  const hours = Math.floor(ms / 3_600_000);
+  const minutes = Math.floor((ms % 3_600_000) / 60_000);
+  return `${hours}h ${minutes}m`;
+}

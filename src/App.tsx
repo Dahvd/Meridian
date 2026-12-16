@@ -1,6 +1,7 @@
 import { Suspense, useState } from 'react';
 import { useFetchRandomizedCountries } from './hooks/useFetchRandomizedCountries';
 import { useGameLogic } from './hooks/useGameLogic';
+import { useDailyChallenge } from './hooks/useDailyChallenge';
 import HomeScreen from './components/HomeScreen';
 import FlagCard from './components/FlagCard';
 import TriviaCard from './components/TriviaCard';
@@ -26,6 +27,9 @@ export default function App() {
   // Separate from gameState: the daily is a sibling flow with its own sequencing (useDailyChallenge),
   // not another useGameLogic game type. Same pattern as feedbackOpen above.
   const [dailyOpen, setDailyOpen] = useState(false);
+  // Lifted here (not called inside DailyChallenge) so the Home card's played/in-progress/streak
+  // state and the actual game share one source of truth instead of two independent localStorage reads.
+  const daily = useDailyChallenge();
   const { countries } = useFetchRandomizedCountries();
   const {
     gameState,
@@ -51,7 +55,7 @@ export default function App() {
   if (dailyOpen) {
     return (
       <div className="app">
-        <DailyChallenge onClose={() => setDailyOpen(false)} />
+        <DailyChallenge {...daily} onClose={() => setDailyOpen(false)} />
       </div>
     );
   }
@@ -64,6 +68,10 @@ export default function App() {
           onFeedback={() => setFeedbackOpen(true)}
           onOpenDaily={() => setDailyOpen(true)}
           startError={startError}
+          dailyPhase={daily.phase}
+          dailyPuzzleNo={daily.puzzleNo}
+          dailyRun={daily.run}
+          dailyStreak={daily.streak}
         />
       )}
 

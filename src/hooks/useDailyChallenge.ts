@@ -77,3 +77,7 @@ export function useDailyChallenge(options: UseDailyChallengeOptions = {}) {
     resetDaily,
   };
 }
+
+// Lifted to App.tsx (single source of truth, shared by the Home card and the game itself) and
+// passed down as props — DailyChallenge.tsx no longer calls the hook directly.
+export type DailyChallengeState = ReturnType<typeof useDailyChallenge>;
