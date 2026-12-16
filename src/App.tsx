@@ -1,6 +1,7 @@
-import { lazy, Suspense, useState } from 'react';
+import { Suspense, useState } from 'react';
 import { useFetchRandomizedCountries } from './hooks/useFetchRandomizedCountries';
 import { useGameLogic } from './hooks/useGameLogic';
+import { useDailyChallenge } from './hooks/useDailyChallenge';
 import HomeScreen from './components/HomeScreen';
 import FlagCard from './components/FlagCard';
 import TriviaCard from './components/TriviaCard';
@@ -10,10 +11,8 @@ import OddOneOutGame from './components/OddOneOutGame';
 import ProgressiveGame from './components/ProgressiveGame';
 import Results from './components/Results';
 import FeedbackWidget from './components/FeedbackWidget';
-
-// Leaflet is a sizeable dependency — only load it for the game modes that need it.
-const MapGame = lazy(() => import('./components/MapGame'));
-const SilhouetteGame = lazy(() => import('./components/SilhouetteGame'));
+import DailyChallenge from './components/DailyChallenge';
+import { MapGame, SilhouetteGame } from './components/lazyGames';
 
 function GameLoading() {
   return (
@@ -25,6 +24,12 @@ function GameLoading() {
 
 export default function App() {
   const [feedbackOpen, setFeedbackOpen] = useState(false);
+  // Separate from gameState: the daily is a sibling flow with its own sequencing (useDailyChallenge),
+  // not another useGameLogic game type. Same pattern as feedbackOpen above.
+  const [dailyOpen, setDailyOpen] = useState(false);
+  // Lifted here (not called inside DailyChallenge) so the Home card's played/in-progress/streak
+  // state and the actual game share one source of truth instead of two independent localStorage reads.
+  const daily = useDailyChallenge();
   const { countries } = useFetchRandomizedCountries();
   const {
     gameState,
@@ -47,10 +52,27 @@ export default function App() {
     giveUp,
   } = useGameLogic(countries);
 
+  if (dailyOpen) {
+    return (
+      <div className="app">
+        <DailyChallenge {...daily} onClose={() => setDailyOpen(false)} />
+      </div>
+    );
+  }
+
   return (
     <div className="app">
       {gameState === 'home' && (
-        <HomeScreen onStart={startGame} onFeedback={() => setFeedbackOpen(true)} startError={startError} />
+        <HomeScreen
+          onStart={startGame}
+          onFeedback={() => setFeedbackOpen(true)}
+          onOpenDaily={() => setDailyOpen(true)}
+          startError={startError}
+          dailyPhase={daily.phase}
+          dailyDateStr={daily.dateStr}
+          dailyRun={daily.run}
+          dailyStreak={daily.streak}
+        />
       )}
 
       {gameState === 'playing' && currentCountry && (

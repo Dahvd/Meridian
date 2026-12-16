@@ -13,24 +13,33 @@ interface Props {
   currentRound: number;
   totalRounds: number;
   onGuess: (selected: Country) => void;
-  onGiveUp: () => void;
+  onGiveUp?: () => void;
+  // Daily-mode-only: a precomputed, seeded set of 9 cca2 codes for the grid, instead of the
+  // unseeded random distractors practice mode picks for itself.
+  targetGrid?: string[];
 }
 
-export default function FlagGridGame({ country, pool, currentRound, totalRounds, onGuess, onGiveUp }: Props) {
+export default function FlagGridGame({ country, pool, currentRound, totalRounds, onGuess, onGiveUp, targetGrid }: Props) {
   const [selected, setSelected] = useState<Country | null>(null);
   const { autoNext, toggle, nextAction, schedule } = useNextStep();
   const progress = ((currentRound + 1) / totalRounds) * 100;
+  // targetGrid is daily-mode-only — the daily always waits for a manual tap, same as rounds 1
+  // and 3, regardless of the player's practice-mode auto-next preference.
+  const isDaily = !!targetGrid;
+
+  const byCca2 = useMemo(() => new Map([...FALLBACK, ...pool].map(c => [c.cca2, c])), [pool]);
 
   const grid = useMemo(() => {
+    if (targetGrid) return targetGrid.map(cca2 => byCca2.get(cca2)).filter((c): c is Country => !!c);
     const source = pool.length >= 9 ? pool : FALLBACK;
     const distractors = shuffle(source.filter(c => c.cca2 !== country.cca2)).slice(0, 8);
     return shuffle([country, ...distractors]);
-  }, [country, pool]);
+  }, [country, pool, targetGrid, byCca2]);
 
   function handleClick(opt: Country) {
     if (selected) return;
     setSelected(opt);
-    schedule(1000, () => onGuess(opt));
+    if (!isDaily) schedule(1000, () => onGuess(opt));
   }
 
   function cellClass(opt: Country) {
@@ -53,7 +62,7 @@ export default function FlagGridGame({ country, pool, currentRound, totalRounds,
     <div className="card flag-grid-card">
       <div className="progress-header">
         <span className="round-label">Round {currentRound + 1} of {totalRounds}</span>
-        <button className="give-up-btn" onClick={onGiveUp}>Give up</button>
+        {onGiveUp && <button className="give-up-btn" onClick={onGiveUp}>Give up</button>}
       </div>
       <div className="progress-bar-track">
         <div className="progress-bar-fill" style={{ width: `${progress}%` }} />
@@ -74,7 +83,15 @@ export default function FlagGridGame({ country, pool, currentRound, totalRounds,
           </button>
         ))}
       </div>
-      <NextControls nextAction={nextAction} autoNext={autoNext} toggle={toggle} />
+      {isDaily ? (
+        selected && (
+          <button className="start-btn" style={{ marginTop: 16 }} onClick={() => onGuess(selected)}>
+            Continue
+          </button>
+        )
+      ) : (
+        <NextControls nextAction={nextAction} autoNext={autoNext} toggle={toggle} />
+      )}
     </div>
   );
 }

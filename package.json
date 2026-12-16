@@ -12,6 +12,8 @@
     "test:watch": "vitest",
     "fetch-countries": "node scripts/fetch-countries.js",
     "fetch-flags": "node scripts/fetch-flags.js",
+    "fetch-geojson": "node scripts/fetch-geojson.js",
+    "generate-daily-pool": "node scripts/generateDailyPool.js",
     "enrich": "tsx scripts/enrichCountries.ts"
   },
   "dependencies": {
@@ -33,6 +35,7 @@
     "eslint-plugin-react-refresh": "^0.5.2",
     "globals": "^17.6.0",
     "jsdom": "^27.0.1",
+    "mapshaper": "^0.7.86",
     "tsx": "^4.22.4",
     "typescript": "~6.0.2",
     "typescript-eslint": "^8.59.2",
