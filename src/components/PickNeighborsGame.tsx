@@ -182,7 +182,7 @@ export default function PickNeighborsGame({ country, options, correctOptions, is
           <div className="neighbor-legend">
             <span className="legend-item"><span className="legend-dot legend-dot-target" /> {country.name.common} (target)</span>
             <span className="legend-item"><span className="legend-dot" style={{ background: '#4ade80' }} /> Correct pick</span>
-            <span className="legend-item"><span className="legend-dot" style={{ background: '#b45309' }} /> Missed</span>
+            <span className="legend-item"><span className="legend-dot" style={{ background: '#2563eb' }} /> Missed</span>
             <span className="legend-item"><span className="legend-dot" style={{ background: '#991b1b' }} /> Wrong pick</span>
           </div>
           <button

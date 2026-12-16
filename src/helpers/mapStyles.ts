@@ -17,8 +17,9 @@ export const STYLE_HOVER: PathOptions = { fillColor: '#b89a6a', fillOpacity: 0.7
 export const STYLE_CORRECT: PathOptions = { fillColor: '#166534', fillOpacity: 0.6, color: '#14532d', weight: 2 };
 export const STYLE_INCORRECT: PathOptions = { fillColor: '#991b1b', fillOpacity: 0.55, color: '#7f1d1d', weight: 2 };
 export const STYLE_DIMMED: PathOptions = { fillColor: '#d4c5a9', fillOpacity: 0.2, color: '#9e8060', weight: 0.5 };
-// A neighbor the player should have picked but didn't — distinct from a wrong pick (STYLE_INCORRECT).
-export const STYLE_MISSED: PathOptions = { fillColor: '#b45309', fillOpacity: 0.6, color: '#92400e', weight: 2 };
+// A neighbor the player should have picked but didn't — blue rather than the amber it used to be,
+// since amber and the wrong-pick red (STYLE_INCORRECT) read as near-identical at map scale.
+export const STYLE_MISSED: PathOptions = { fillColor: '#2563eb', fillOpacity: 0.6, color: '#1e3a8a', weight: 2 };
 // Round 3's reveal map: the day's actual answer country needs to read as "the" answer even when a
 // correctly-picked neighbor is also green nearby — same hue, but a heavier, darker outline sets it
 // apart. A correctly-picked neighbor gets its own lighter green so it never gets mistaken for the

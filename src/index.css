@@ -1069,9 +1069,9 @@ body {
   color: #166534;
 }
 .neighbor-option-btn.result-pick-missed {
-  border-color: #b45309;
-  background: rgba(180, 83, 9, 0.12);
-  color: #92400e;
+  border-color: #2563eb;
+  background: rgba(37, 99, 235, 0.12);
+  color: #1e3a8a;
 }
 .neighbor-option-btn.result-pick-wrong {
   border-color: #991b1b;
@@ -1556,7 +1556,7 @@ body {
 }
 .result-correct { color: #16a34a; font-weight: 700; }
 .result-wrong { color: #991b1b; font-weight: 700; }
-.result-missed { color: #b45309; font-weight: 700; }
+.result-missed { color: #2563eb; font-weight: 700; }
 .neighbor-legend {
   display: flex;
   flex-wrap: wrap;
