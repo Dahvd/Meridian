@@ -1129,7 +1129,7 @@ body {
 .grid-flag-cell.reveal-correct { border-color: var(--correct); background: var(--correct-bg); }
 .grid-flag-cell.reveal-incorrect { border-color: var(--incorrect); background: var(--incorrect-bg); }
 .grid-flag-cell.dimmed { opacity: 0.3; }
-.grid-flag-img { width: 100%; height: 100%; object-fit: cover; border-radius: 4px; }
+.grid-flag-img { width: 100%; height: 100%; object-fit: contain; border-radius: 4px; }
 
 /* Higher or Lower */
 .hol-card { max-width: 560px; }
