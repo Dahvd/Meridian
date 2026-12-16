@@ -120,7 +120,7 @@ Instead of a flat level bar, your progress is visualized as a journey across a w
 
 ### Phase 2 — Accounts & Progression
 - [ ] Auth (Supabase Auth or Clerk — both have free tiers)
-- [ ] User profiles (username, avatar, level, streak)
+- [x] User profiles (username, avatar, level, streak)
 - [ ] XP system stored in database
 - [ ] Country card collection stored per user
 - [ ] Streak tracking
