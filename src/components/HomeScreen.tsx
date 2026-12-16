@@ -32,14 +32,13 @@ interface Props {
   onOpenDaily: () => void;
   startError?: string | null;
   dailyPhase: DailyPhase;
-  dailyPuzzleNo: number;
   dailyRun: DailyRunState | null;
   dailyStreak: StreakState;
 }
 
 type Screen = 'home' | 'config';
 
-export default function HomeScreen({ onStart, onFeedback, onOpenDaily, startError, dailyPhase, dailyPuzzleNo, dailyRun, dailyStreak }: Props) {
+export default function HomeScreen({ onStart, onFeedback, onOpenDaily, startError, dailyPhase, dailyRun, dailyStreak }: Props) {
   const [screen, setScreen] = useState<Screen>('home');
   const [selectedGame, setSelectedGame] = useState<GameType>('flag');
   const [rounds, setRounds] = useState(10);
@@ -172,7 +171,7 @@ export default function HomeScreen({ onStart, onFeedback, onOpenDaily, startErro
       <button className="game-tile daily-tile" onClick={onOpenDaily} style={{ marginBottom: 16, width: '100%' }}>
         <span className="game-tile-icon">🌍</span>
         <span className="game-tile-label">
-          Meridian Daily #{dailyPuzzleNo}
+          Meridian Daily
           {dailyStreak.current > 0 && <span className="daily-streak-badge">🔥 {dailyStreak.current}</span>}
         </span>
         <span className="game-tile-desc">

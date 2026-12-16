@@ -1588,18 +1588,8 @@ body {
 .pop-pick-btn:disabled { cursor: default; }
 .pop-pick-btn.pop-row-correct { border-color: #16a34a; background: rgba(22, 163, 74, 0.12); }
 .pop-pick-btn.pop-row-wrong-pick { border-color: #991b1b; background: rgba(153, 27, 27, 0.12); }
-.pop-pick-name { flex: 1; display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.pop-pick-name { flex: 1; }
 .pop-reveal-pop { font-weight: 700; color: var(--text-muted); white-space: nowrap; }
-.pop-reveal-tag {
-  font-size: 0.68rem;
-  font-weight: 700;
-  text-transform: uppercase;
-  letter-spacing: 0.04em;
-  padding: 1px 6px;
-  border-radius: 4px;
-  background: var(--border-light);
-  color: var(--text-muted);
-}
 .neighbor-result-summary {
   text-align: center;
   font-size: 0.95rem;

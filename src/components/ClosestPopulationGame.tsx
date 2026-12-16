@@ -77,11 +77,7 @@ export default function ClosestPopulationGame({ country, options, closestCca2, s
               disabled={done}
             >
               <img src={getFlagUrl(opt.cca2)} alt="" className="pop-pick-flag" />
-              <span className="pop-pick-name">
-                {opt.name.common}
-                {done && isClosest && <span className="pop-reveal-tag">Closest</span>}
-                {done && isPick && <span className="pop-reveal-tag">Your pick</span>}
-              </span>
+              <span className="pop-pick-name">{opt.name.common}</span>
               {done && <span className="pop-reveal-pop">{formatPop(opt.population)}</span>}
             </button>
           );
