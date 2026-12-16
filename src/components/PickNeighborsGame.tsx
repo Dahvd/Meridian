@@ -1,0 +1,146 @@
+import { useEffect, useRef, useState } from 'react';
+import { MapContainer, GeoJSON } from 'react-leaflet';
+import L from 'leaflet';
+import 'leaflet/dist/leaflet.css';
+import type { Country } from '../types/country';
+import countriesData from '../data/countries.json';
+import { getISO, STYLE_CORRECT, STYLE_INCORRECT, STYLE_DIMMED, STYLE_MISSED, type GeoFeature } from '../helpers/mapStyles';
+import { scoreNeighborPicks, type RoundResult } from '../helpers/dailyChallenge';
+
+const ALL_COUNTRIES = countriesData as unknown as Country[];
+const BY_CCA2 = new Map(ALL_COUNTRIES.map((c) => [c.cca2, c]));
+
+export interface NeighborRoundData {
+  options: string[]; // 6 cca2 codes
+  correctOptions: string[]; // subset of options that should be picked
+  isIslandFallback: boolean;
+}
+
+export interface PickNeighborsResult {
+  picks: string[];
+  result: RoundResult;
+}
+
+interface Props extends NeighborRoundData {
+  country: Country;
+  currentRound: number;
+  totalRounds: number;
+  onResult: (result: PickNeighborsResult) => void;
+}
+
+function revealStyle(iso: string, targetCca2: string, correctSet: Set<string>, pickSet: Set<string>): L.PathOptions {
+  if (iso === targetCca2) return STYLE_CORRECT;
+  const isOption = correctSet.has(iso) || pickSet.has(iso);
+  if (!isOption) return STYLE_DIMMED;
+  const wasPicked = pickSet.has(iso);
+  const isCorrect = correctSet.has(iso);
+  if (isCorrect && wasPicked) return STYLE_CORRECT;
+  if (isCorrect && !wasPicked) return STYLE_MISSED;
+  return STYLE_INCORRECT; // picked, not actually correct
+}
+
+export default function PickNeighborsGame({ country, options, correctOptions, isIslandFallback, currentRound, totalRounds, onResult }: Props) {
+  const [picks, setPicks] = useState<Set<string>>(new Set());
+  const [result, setResult] = useState<RoundResult | null>(null);
+  const [geoData, setGeoData] = useState<GeoJSON.FeatureCollection | null>(null);
+  const mapRef = useRef<L.Map | null>(null);
+  const progress = ((currentRound + 1) / totalRounds) * 100;
+  const done = result !== null;
+  const correctSet = new Set(correctOptions);
+
+  useEffect(() => {
+    fetch(`${import.meta.env.BASE_URL}countries.geojson`).then((r) => r.json()).then(setGeoData);
+  }, []);
+
+  useEffect(() => {
+    if (!done || !geoData || !mapRef.current) return;
+    const relevant = new Set([country.cca2, ...options]);
+    const features = geoData.features.filter((f) => relevant.has(getISO(f as GeoFeature)));
+    if (features.length === 0) return;
+    const layer = L.geoJSON({ type: 'FeatureCollection', features } as GeoJSON.GeoJsonObject);
+    mapRef.current.fitBounds(layer.getBounds().pad(0.4));
+  }, [done, geoData, country.cca2, options]);
+
+  function togglePick(code: string) {
+    if (done) return;
+    setPicks((prev) => {
+      const next = new Set(prev);
+      if (next.has(code)) next.delete(code);
+      else next.add(code);
+      return next;
+    });
+  }
+
+  function handleDone() {
+    if (done) return;
+    const pickList = [...picks];
+    setResult(scoreNeighborPicks(pickList, correctOptions));
+  }
+
+  const questionText = isIslandFallback
+    ? `Which of these are in ${country.region}? Select all that apply.`
+    : `Which of these border ${country.name.common}? Select all that apply.`;
+
+  return (
+    <div className="card">
+      <div className="progress-header">
+        <span className="round-label">Round {currentRound + 1} of {totalRounds} — Pick Its Neighbors</span>
+      </div>
+      <div className="progress-bar-track">
+        <div className="progress-bar-fill" style={{ width: `${progress}%` }} />
+      </div>
+      <p className="map-question">{questionText}</p>
+
+      {!done && (
+        <>
+          <div className="neighbor-grid">
+            {options.map((code) => {
+              const c = BY_CCA2.get(code);
+              return (
+                <button
+                  key={code}
+                  className={`neighbor-option-btn${picks.has(code) ? ' active' : ''}`}
+                  onClick={() => togglePick(code)}
+                >
+                  {c?.name.common ?? code}
+                </button>
+              );
+            })}
+          </div>
+          <button className="start-btn" onClick={handleDone}>Done</button>
+        </>
+      )}
+
+      {done && (
+        <>
+          <div className="map-wrap" style={{ marginBottom: 20 }}>
+            <MapContainer
+              ref={mapRef}
+              center={[20, 10]}
+              zoom={2}
+              zoomControl={false}
+              scrollWheelZoom={false}
+              dragging={false}
+              doubleClickZoom={false}
+              style={{ height: '100%', width: '100%', background: '#b8d4e8' }}
+            >
+              {geoData && (
+                <GeoJSON
+                  key={country.cca2}
+                  data={geoData}
+                  style={(feature) => revealStyle(getISO(feature as GeoFeature), country.cca2, correctSet, picks)}
+                />
+              )}
+            </MapContainer>
+          </div>
+          <button
+            className="start-btn"
+            onClick={() => onResult({ picks: [...picks], result: result! })}
+          >
+            Continue
+          </button>
+        </>
+      )}
+    </div>
+  );
+}

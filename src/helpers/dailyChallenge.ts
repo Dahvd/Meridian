@@ -74,6 +74,23 @@ export function seedFor(puzzleNo: number, salt: string): number {
   return hashSeed(`${puzzleNo}:${salt}`);
 }
 
+// A seeded integer in [min, max] inclusive — e.g. how many real neighbors round 3 reveals as
+// options (spec: "between 1 and min(4, total neighbors)").
+export function pickSeededCount(puzzleNo: number, salt: string, min: number, max: number): number {
+  const rng = mulberry32(seedFor(puzzleNo, salt));
+  return min + Math.floor(rng() * (max - min + 1));
+}
+
+// Great-circle distance between two [lat, lng] points, in radians (a unitless ranking measure —
+// callers only ever compare distances against each other, never need actual km/miles).
+export function haversineDistance(a: [number, number], b: [number, number]): number {
+  const toRad = (deg: number) => (deg * Math.PI) / 180;
+  const dLat = toRad(b[0] - a[0]);
+  const dLng = toRad(b[1] - a[1]);
+  const h = Math.sin(dLat / 2) ** 2 + Math.cos(toRad(a[0])) * Math.cos(toRad(b[0])) * Math.sin(dLng / 2) ** 2;
+  return 2 * Math.asin(Math.sqrt(h));
+}
+
 // --- Scheduling ---
 // dayIndex is computed from calendar dates (via UTC-midnight timestamps of Y/M/D, never from
 // elapsed milliseconds in local time) so a DST transition never shifts it by a day.
@@ -209,6 +226,23 @@ export function recordDailyCompletion(puzzleNo: number): StreakState {
   }
   safeWrite(STREAK_STORAGE_KEY, next);
   return next;
+}
+
+// --- Round 3 scoring ---
+// perfect = every correct option picked, no wrong picks. partial = at least one correct pick and
+// at most one mistake total (a wrong pick or a missed correct option, counted together). miss =
+// anything else, including picking nothing.
+
+export function scoreNeighborPicks(picks: string[], correctOptions: string[]): RoundResult {
+  const pickSet = new Set(picks);
+  const correctSet = new Set(correctOptions);
+  const wrongPicks = picks.filter((p) => !correctSet.has(p)).length;
+  const missed = correctOptions.filter((c) => !pickSet.has(c)).length;
+  const mistakes = wrongPicks + missed;
+  if (mistakes === 0) return 'perfect';
+  const hasCorrectPick = picks.some((p) => correctSet.has(p));
+  if (hasCorrectPick && mistakes <= 1) return 'partial';
+  return 'miss';
 }
 
 // --- Share text ---

@@ -16,6 +16,9 @@ import {
   buildShareText,
   parseDevDateOverride,
   resetAllDailyData,
+  pickSeededCount,
+  haversineDistance,
+  scoreNeighborPicks,
   LAUNCH_DATE,
   type DailyRunState,
   type StreakState,
@@ -246,5 +249,69 @@ describe('share text', () => {
     const peru = byCca2.get('PE')!;
     expect(text).not.toContain(peru.name.common);
     expect(text).not.toContain(peru.name.official);
+  });
+});
+
+describe('pickSeededCount', () => {
+  it('is deterministic for the same puzzleNo and salt', () => {
+    expect(pickSeededCount(42, 'round3-count', 1, 4)).toBe(pickSeededCount(42, 'round3-count', 1, 4));
+  });
+
+  it('always stays within [min, max], including when min === max', () => {
+    for (let puzzleNo = 1; puzzleNo <= 200; puzzleNo++) {
+      const n = pickSeededCount(puzzleNo, 'round3-count', 1, 4);
+      expect(n).toBeGreaterThanOrEqual(1);
+      expect(n).toBeLessThanOrEqual(4);
+      expect(pickSeededCount(puzzleNo, 'x', 3, 3)).toBe(3);
+    }
+  });
+
+  it('varies across puzzle numbers (not always the same count)', () => {
+    const counts = new Set(Array.from({ length: 50 }, (_, i) => pickSeededCount(i + 1, 'round3-count', 1, 4)));
+    expect(counts.size).toBeGreaterThan(1);
+  });
+});
+
+describe('haversineDistance', () => {
+  it('is zero for the same point', () => {
+    expect(haversineDistance([10, 20], [10, 20])).toBe(0);
+  });
+
+  it('is symmetric', () => {
+    const a: [number, number] = [-12.5, 45];
+    const b: [number, number] = [33, -7];
+    expect(haversineDistance(a, b)).toBeCloseTo(haversineDistance(b, a), 10);
+  });
+
+  it('ranks a nearer point as closer than a farther one', () => {
+    const origin: [number, number] = [0, 0];
+    const near: [number, number] = [1, 1];
+    const far: [number, number] = [40, 40];
+    expect(haversineDistance(origin, near)).toBeLessThan(haversineDistance(origin, far));
+  });
+});
+
+describe('scoreNeighborPicks', () => {
+  it('perfect: every correct option picked, nothing extra', () => {
+    expect(scoreNeighborPicks(['A', 'B'], ['A', 'B'])).toBe('perfect');
+  });
+
+  it('partial: one correct pick, no mistakes', () => {
+    expect(scoreNeighborPicks(['A'], ['A'])).toBe('perfect');
+    expect(scoreNeighborPicks(['A'], ['A', 'B'])).toBe('partial'); // 1 correct, missed B = 1 mistake
+  });
+
+  it('partial: one correct pick plus exactly one wrong pick', () => {
+    expect(scoreNeighborPicks(['A', 'X'], ['A'])).toBe('partial');
+  });
+
+  it('miss: no correct picks at all', () => {
+    expect(scoreNeighborPicks(['X', 'Y'], ['A', 'B'])).toBe('miss');
+    expect(scoreNeighborPicks([], ['A', 'B'])).toBe('miss');
+  });
+
+  it('miss: a correct pick but more than one total mistake', () => {
+    expect(scoreNeighborPicks(['A'], ['A', 'B', 'C'])).toBe('miss'); // 2 missed
+    expect(scoreNeighborPicks(['A', 'X', 'Y'], ['A'])).toBe('miss'); // 2 wrong picks
   });
 });
