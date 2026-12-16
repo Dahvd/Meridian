@@ -19,6 +19,7 @@ import {
   pickSeededCount,
   haversineDistance,
   scoreNeighborPicks,
+  scorePopulationPick,
   LAUNCH_DATE,
   type DailyRunState,
   type StreakState,
@@ -313,5 +314,19 @@ describe('scoreNeighborPicks', () => {
   it('miss: a correct pick but more than one total mistake', () => {
     expect(scoreNeighborPicks(['A'], ['A', 'B', 'C'])).toBe('miss'); // 2 missed
     expect(scoreNeighborPicks(['A', 'X', 'Y'], ['A'])).toBe('miss'); // 2 wrong picks
+  });
+});
+
+describe('scorePopulationPick', () => {
+  it('perfect: picked the closest', () => {
+    expect(scorePopulationPick('A', 'A', 'B')).toBe('perfect');
+  });
+
+  it('partial: picked the second closest', () => {
+    expect(scorePopulationPick('B', 'A', 'B')).toBe('partial');
+  });
+
+  it('miss: picked neither', () => {
+    expect(scorePopulationPick('C', 'A', 'B')).toBe('miss');
   });
 });

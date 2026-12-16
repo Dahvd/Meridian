@@ -8,13 +8,14 @@ import {
   seededShuffle,
   pickSeededCount,
   haversineDistance,
-  type DailyRoundEntry,
 } from '../helpers/dailyChallenge';
 import { shuffle } from '../helpers/countryHelpers';
 import FlagGridGame from './FlagGridGame';
 import DailyChallengeResults from './DailyChallengeResults';
+import ClosestPopulationGame from './ClosestPopulationGame';
 import type { MysteryCountryResult } from './MysteryCountryGame';
 import type { NeighborRoundData, PickNeighborsResult } from './PickNeighborsGame';
+import type { PopulationRoundData, PopulationResult } from './ClosestPopulationGame';
 
 // Leaflet is a sizeable dependency — only load it once round 1 (or round 3) is actually reached.
 const MysteryCountryGame = lazy(() => import('./MysteryCountryGame'));
@@ -130,23 +131,31 @@ function buildNeighborRound(cca2: string, puzzleNo: number): NeighborRoundData {
   return { options, correctOptions, isIslandFallback: true };
 }
 
-// TODO(build order step 6): replace with ClosestPopulationGame. This stand-in exists only so the
-// orchestrator's sequencing, persistence, and results handoff can be exercised end to end before
-// that round is built.
-function PlaceholderRound({ roundNumber, label, onResult }: { roundNumber: 4; label: string; onResult: (entry: DailyRoundEntry) => void }) {
-  function simulate(outcome: 'best' | 'worst') {
-    onResult({ round: roundNumber, result: outcome === 'best' ? 'perfect' : 'miss', detail: {} });
+// Round 4: 5 options from today's country's region (seeded), log-scale population distance.
+// The closest option must be clearly closer than the runner-up (at least log10(1.2) ~ 20%
+// smaller distance) or the draw is ambiguous — redraw with the next salt until it passes.
+const LOG_CLOSE_GAP = Math.log10(1.2);
+const POP_BAG_MAX_ATTEMPTS = 25;
+
+function buildPopulationRound(cca2: string, puzzleNo: number): PopulationRoundData {
+  const country = BY_CCA2.get(cca2)!;
+  const logToday = Math.log10(country.population);
+
+  const regionPool = ALL_COUNTRIES.filter((c) => c.cca2 !== cca2 && c.population > 0 && c.region === country.region);
+  const pool = regionPool.length >= 5 ? regionPool : ALL_COUNTRIES.filter((c) => c.cca2 !== cca2 && c.population > 0);
+
+  const distanceOf = (c: Country) => Math.abs(Math.log10(c.population) - logToday);
+  let codes: string[] = [];
+  let ranked: Country[] = [];
+
+  for (let attempt = 0; attempt < POP_BAG_MAX_ATTEMPTS; attempt++) {
+    codes = seededShuffle(pool.map((c) => c.cca2), seedFor(puzzleNo, `round4-bag-${attempt}`)).slice(0, 5);
+    const picked = codes.map((code) => BY_CCA2.get(code)!);
+    ranked = [...picked].sort((a, b) => distanceOf(a) - distanceOf(b));
+    if (distanceOf(ranked[1]) - distanceOf(ranked[0]) >= LOG_CLOSE_GAP) break;
   }
-  return (
-    <div className="card">
-      <p className="round-label">Round {roundNumber} of 4 — {label}</p>
-      <p className="config-game-desc">Not yet implemented — dev stand-in for testing the daily flow.</p>
-      <div style={{ display: 'flex', gap: 8 }}>
-        <button className="start-btn" onClick={() => simulate('best')}>Simulate best</button>
-        <button className="back-btn" onClick={() => simulate('worst')}>Simulate worst</button>
-      </div>
-    </div>
-  );
+
+  return { options: codes, closestCca2: ranked[0].cca2, secondClosestCca2: ranked[1].cca2 };
 }
 
 interface Props {
@@ -158,6 +167,7 @@ export default function DailyChallenge({ onClose }: Props) {
   const country = BY_CCA2.get(cca2);
   const flagGrid = useMemo(() => buildFlagGrid(cca2, puzzleNo), [cca2, puzzleNo]);
   const neighborRound = useMemo(() => buildNeighborRound(cca2, puzzleNo), [cca2, puzzleNo]);
+  const populationRound = useMemo(() => buildPopulationRound(cca2, puzzleNo), [cca2, puzzleNo]);
 
   if (!country) return null;
 
@@ -222,11 +232,17 @@ export default function DailyChallenge({ onClose }: Props) {
           />
         </Suspense>
       ) : (
-        <PlaceholderRound
+        <ClosestPopulationGame
           key={roundIndex}
-          roundNumber={4}
-          label="Closest Population"
-          onResult={submitRound}
+          country={country}
+          options={populationRound.options}
+          closestCca2={populationRound.closestCca2}
+          secondClosestCca2={populationRound.secondClosestCca2}
+          currentRound={roundIndex}
+          totalRounds={totalRounds}
+          onResult={({ pick, result }: PopulationResult) =>
+            submitRound({ round: 4, result, detail: { options: populationRound.options, pick } })
+          }
         />
       )}
       {import.meta.env.DEV && (

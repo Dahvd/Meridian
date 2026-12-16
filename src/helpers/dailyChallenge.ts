@@ -245,6 +245,16 @@ export function scoreNeighborPicks(picks: string[], correctOptions: string[]): R
   return 'miss';
 }
 
+// --- Round 4 scoring ---
+// perfect = picked the country whose population is closest (log scale) to today's; partial =
+// picked the second closest; miss = anything else.
+
+export function scorePopulationPick(pick: string, closestCca2: string, secondClosestCca2: string): RoundResult {
+  if (pick === closestCca2) return 'perfect';
+  if (pick === secondClosestCca2) return 'partial';
+  return 'miss';
+}
+
 // --- Share text ---
 // Never contains the country name or any other answer — only guess counts/emoji and the streak.
 

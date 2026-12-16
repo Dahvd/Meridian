@@ -82,10 +82,11 @@ Round 1 is scored by **guess count** (1–5, or X if not solved). Round 2 yields
 - Today's population is visible on screen as the anchor (it was also a clue in round 1, which is fine; the challenge is knowing the other countries).
 - Measure closeness on a log scale, since populations span orders of magnitude: `d(c) = |log10(pop_c) − log10(pop_today)|`.
 - **The answer must be clearly right:** the closest country's `d` must be at least `log10(1.2)` (≈ 20%) smaller than the runner-up's. If a seeded draw fails this, redraw with the next salt until it passes.
-- If the region has fewer than 5 eligible countries, fill the bag from neighboring regions, then worldwide.
+- If the region has fewer than 5 eligible countries, fill the bag worldwide instead (there's no region-adjacency data in this codebase to define "neighboring regions" with, and every real region has well over 5 eligible countries anyway — confirmed by simulating the full pool: Oceania, the smallest, still has 13).
 - One pick. perfect = closest, partial = second closest, miss = anything else.
 - After the pick, reveal every country's population, sorted, with today's country in the list.
-- `HigherOrLowerGame.tsx`'s flag/name/stat "card" markup (with a VS divider and post-pick reveal styling) is reusable presentation for this round, but its binary win/lose comparison logic is specific to that game and doesn't transfer — round 4 needs its own log-scale distance math as described above.
+- Implementation (`buildPopulationRound` in `DailyChallenge.tsx`): draws a seeded 5-country bag (`seededShuffle` + `seedFor(puzzleNo, 'round4-bag-' + attempt)`), checks the closest-vs-runner-up gap, and retries with the next attempt's salt (up to 25 tries) if it's too close to call. Simulated against every pool country: the gap check never needs more than 4 attempts, so the 25-attempt cap is just a safety net, never actually exhausted.
+- `ClosestPopulationGame.tsx` doesn't reuse `HigherOrLowerGame.tsx`'s two-card VS layout — 5 options plus a sorted post-pick reveal list (with "Today" / "Closest" / "Your pick" tags) doesn't fit that shape. It reuses `formatPop` (from `countryCompare.ts`) and the flag/name row pattern instead.
 
 ### After the run: results screen
 
