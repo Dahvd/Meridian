@@ -114,16 +114,13 @@ function buildNeighborRound(cca2: string, puzzleNo: number): NeighborRoundData {
     return { options, correctOptions, isIslandFallback: false };
   }
 
-  // Island fallback: correct = nearby same-region countries; distractors = nearby other-region
-  // countries. "Nearby" matters for the correct set too, not just distractors — a broad region
-  // like Asia spans Bahrain to Korea, so picking uniformly from the whole region produces
-  // disconnected-feeling correct answers and (since the reveal map fits bounds around every
-  // option) a reveal map zoomed out to uselessness.
+  // Island fallback: correct = its actual nearest same-region countries (not a random pick from
+  // a nearby pool — a player who knows the map will notice closer islands that got skipped over).
+  // Distractors = nearby other-region countries.
   const sameRegion = MAP_RESOLVABLE_CODES.filter((c) => c !== cca2 && BY_CCA2.get(c)?.region === country.region);
   const maxCorrect = Math.min(4, Math.max(1, sameRegion.length));
   const correctCount = Math.min(maxCorrect, pickSeededCount(puzzleNo, 'round3-island-count', 1, maxCorrect));
-  const nearbySameRegion = closestBy(country, sameRegion, Math.min(15, sameRegion.length));
-  const correctOptions = seededShuffle(nearbySameRegion, seedFor(puzzleNo, 'round3-island-pick')).slice(0, correctCount);
+  const correctOptions = closestBy(country, sameRegion, correctCount);
 
   const otherRegion = MAP_RESOLVABLE_CODES.filter((c) => c !== cca2 && BY_CCA2.get(c)?.region !== country.region);
   const distractorCount = 6 - correctOptions.length;
