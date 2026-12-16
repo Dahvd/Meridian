@@ -94,6 +94,10 @@ export default function PickNeighborsGame({ country, options, correctOptions, is
     (layer as L.Path).bindTooltip(name, { className: 'map-tooltip', sticky: true });
   }
 
+  const correctPickCount = [...picks].filter((p) => correctSet.has(p)).length;
+  const wrongPickCount = picks.size - correctPickCount;
+  const missedCount = correctOptions.filter((c) => !picks.has(c)).length;
+
   const questionText = isIslandFallback
     ? `${country.name.common} has no land borders. Which of these are in the same region (${country.region})? Select all that apply.`
     : `Which of these border ${country.name.common}? Select all that apply.`;
@@ -130,6 +134,11 @@ export default function PickNeighborsGame({ country, options, correctOptions, is
 
       {done && (
         <>
+          <p className="neighbor-result-summary">
+            You picked {picks.size} of 6 — <span className="result-correct">{correctPickCount} correct</span>
+            {wrongPickCount > 0 && <>, <span className="result-wrong">{wrongPickCount} wrong</span></>}
+            {missedCount > 0 && <>, <span className="result-missed">{missedCount} missed</span></>}
+          </p>
           <div className="map-wrap" style={{ marginBottom: 12 }}>
             <MapContainer
               ref={mapRef}

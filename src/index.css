@@ -1533,6 +1533,15 @@ body {
   color: var(--text);
 }
 
+.neighbor-result-summary {
+  text-align: center;
+  font-size: 0.95rem;
+  color: var(--text-muted);
+  margin-bottom: 12px;
+}
+.result-correct { color: #16a34a; font-weight: 700; }
+.result-wrong { color: #991b1b; font-weight: 700; }
+.result-missed { color: #b45309; font-weight: 700; }
 .neighbor-legend {
   display: flex;
   flex-wrap: wrap;
