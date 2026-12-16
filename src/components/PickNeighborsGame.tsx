@@ -113,7 +113,7 @@ export default function PickNeighborsGame({ country, options, correctOptions, is
 
       {done && (
         <>
-          <div className="map-wrap" style={{ marginBottom: 20 }}>
+          <div className="map-wrap" style={{ marginBottom: 12 }}>
             <MapContainer
               ref={mapRef}
               center={[20, 10]}
@@ -132,6 +132,11 @@ export default function PickNeighborsGame({ country, options, correctOptions, is
                 />
               )}
             </MapContainer>
+          </div>
+          <div className="neighbor-legend">
+            <span className="legend-item"><span className="legend-dot" style={{ background: '#166534' }} /> {country.name.common} / correct</span>
+            <span className="legend-item"><span className="legend-dot" style={{ background: '#b45309' }} /> Missed</span>
+            <span className="legend-item"><span className="legend-dot" style={{ background: '#991b1b' }} /> Wrong pick</span>
           </div>
           <button
             className="start-btn"
