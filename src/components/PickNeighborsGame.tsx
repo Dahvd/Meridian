@@ -78,7 +78,7 @@ export default function PickNeighborsGame({ country, options, correctOptions, is
   }
 
   const questionText = isIslandFallback
-    ? `Which of these are in ${country.region}? Select all that apply.`
+    ? `${country.name.common} has no land borders. Which of these are in the same region (${country.region})? Select all that apply.`
     : `Which of these border ${country.name.common}? Select all that apply.`;
 
   return (
@@ -118,10 +118,10 @@ export default function PickNeighborsGame({ country, options, correctOptions, is
               ref={mapRef}
               center={[20, 10]}
               zoom={2}
-              zoomControl={false}
-              scrollWheelZoom={false}
-              dragging={false}
-              doubleClickZoom={false}
+              zoomControl={true}
+              scrollWheelZoom={true}
+              dragging={true}
+              doubleClickZoom={true}
               style={{ height: '100%', width: '100%', background: '#b8d4e8' }}
             >
               {geoData && (
