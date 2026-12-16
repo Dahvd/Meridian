@@ -66,6 +66,7 @@ export function useDailyChallenge(options: UseDailyChallengeOptions = {}) {
 
   return {
     phase,
+    dateStr,
     puzzleNo,
     cca2,
     run,

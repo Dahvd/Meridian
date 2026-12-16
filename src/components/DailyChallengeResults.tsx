@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import type { Country, EnrichedCountry, FactbookFacts } from '../types/country';
 import { getFlagUrl } from '../helpers/countryHelpers';
-import { buildShareText, seedFor, timeUntilNextLocalMidnight, ROUND1_MAX_GUESSES, type DailyRunState, type StreakState, type RoundResult } from '../helpers/dailyChallenge';
+import { buildShareText, seedFor, timeUntilNextLocalMidnight, formatDailyDate, ROUND1_MAX_GUESSES, type DailyRunState, type StreakState, type RoundResult } from '../helpers/dailyChallenge';
 
 const ROUND_LABELS = ['Mystery Country', 'Flag Grid', 'Pick Its Neighbors', 'Closest Population'];
 const RESULT_EMOJI: Record<RoundResult, string> = { perfect: '🟩', partial: '🟨', miss: '🟥' };
@@ -39,11 +39,12 @@ interface Props {
   run: DailyRunState;
   streak: StreakState;
   country: Country;
+  dateStr: string;
   onClose: () => void;
   resetDaily: () => void;
 }
 
-export default function DailyChallengeResults({ run, streak, country, onClose, resetDaily }: Props) {
+export default function DailyChallengeResults({ run, streak, country, dateStr, onClose, resetDaily }: Props) {
   const [fact, setFact] = useState<{ label: string; value: string } | null>(null);
   const [copyState, setCopyState] = useState<'idle' | 'copied' | 'fallback'>('idle');
 
@@ -58,7 +59,7 @@ export default function DailyChallengeResults({ run, streak, country, onClose, r
     };
   }, [country.cca2, run.puzzleNo]);
 
-  const shareText = buildShareText(run, streak);
+  const shareText = buildShareText(run, streak, dateStr);
 
   async function handleShare() {
     if (navigator.share) {
@@ -81,7 +82,7 @@ export default function DailyChallengeResults({ run, streak, country, onClose, r
   return (
     <div className="card">
       <button className="back-home-btn" onClick={onClose}>⌂</button>
-      <h1 className="home-title">Meridian Daily #{run.puzzleNo}</h1>
+      <h1 className="home-title">Meridian Daily — {formatDailyDate(dateStr)}</h1>
 
       <div style={{ display: 'flex', alignItems: 'center', gap: 12, margin: '16px 0' }}>
         <img src={getFlagUrl(country.cca2)} alt="" style={{ width: 48, height: 'auto' }} />

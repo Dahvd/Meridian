@@ -8,6 +8,7 @@ import {
   seededShuffle,
   pickSeededCount,
   haversineDistance,
+  formatDailyDate,
 } from '../helpers/dailyChallenge';
 import { shuffle } from '../helpers/countryHelpers';
 import FlagGridGame from './FlagGridGame';
@@ -165,6 +166,7 @@ interface Props extends DailyChallengeState {
 export default function DailyChallenge({
   onClose,
   phase,
+  dateStr,
   puzzleNo,
   cca2,
   run,
@@ -186,7 +188,7 @@ export default function DailyChallenge({
     return (
       <div className="card">
         <button className="back-home-btn" onClick={onClose}>⌂</button>
-        <h1 className="home-title">Meridian Daily #{puzzleNo}</h1>
+        <h1 className="home-title">Meridian Daily — {formatDailyDate(dateStr)}</h1>
         <p className="home-subtitle">4 quick rounds about one mystery country.</p>
         <button className="start-btn" onClick={start}>Start</button>
         {import.meta.env.DEV && (
@@ -197,7 +199,7 @@ export default function DailyChallenge({
   }
 
   if (phase === 'results' && run) {
-    return <DailyChallengeResults run={run} streak={streak} country={country} onClose={onClose} resetDaily={resetDaily} />;
+    return <DailyChallengeResults run={run} streak={streak} country={country} dateStr={dateStr} onClose={onClose} resetDaily={resetDaily} />;
   }
 
   function handleRound1Result({ guessCount, guesses }: MysteryCountryResult) {

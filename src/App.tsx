@@ -69,6 +69,7 @@ export default function App() {
           onOpenDaily={() => setDailyOpen(true)}
           startError={startError}
           dailyPhase={daily.phase}
+          dailyDateStr={daily.dateStr}
           dailyRun={daily.run}
           dailyStreak={daily.streak}
         />

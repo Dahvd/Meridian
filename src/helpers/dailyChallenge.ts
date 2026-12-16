@@ -260,14 +260,24 @@ export function scorePopulationPick(pick: string, closestCca2: string, secondClo
 
 const RESULT_EMOJI: Record<RoundResult, string> = { perfect: '🟩', partial: '🟨', miss: '🟥' };
 
-export function buildShareText(run: DailyRunState, streak: StreakState, shareUrl: string = SHARE_URL): string {
+// Puzzle numbers are an internal scheduling detail (and negative before LAUNCH_DATE) — the date
+// is what's actually meaningful to a player, so every player-facing display uses it instead.
+// Built as a UTC midnight timestamp (dateStr is a plain calendar date, not a moment in time) and
+// formatted back out with timeZone: 'UTC' so the browser's local offset never shifts the day shown.
+export function formatDailyDate(dateStr: string): string {
+  const [y, m, d] = dateStr.split('-').map(Number);
+  const date = new Date(Date.UTC(y, m - 1, d));
+  return date.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric', timeZone: 'UTC' });
+}
+
+export function buildShareText(run: DailyRunState, streak: StreakState, dateStr: string, shareUrl: string = SHARE_URL): string {
   const round1 = run.rounds.find((r) => r.round === 1);
   const guessLine = round1 && round1.round === 1 ? `🧭 ${round1.result}/${ROUND1_MAX_GUESSES}` : `🧭 X/${ROUND1_MAX_GUESSES}`;
   const emojiRow = run.rounds
     .filter((r): r is Extract<DailyRoundEntry, { round: 2 | 3 | 4 }> => r.round !== 1)
     .map((r) => RESULT_EMOJI[r.result])
     .join('');
-  return `Meridian Daily #${run.puzzleNo} 🌍\n${guessLine}\n${emojiRow}\n🔥 ${streak.current}\n${shareUrl}`;
+  return `Meridian Daily — ${formatDailyDate(dateStr)} 🌍\n${guessLine}\n${emojiRow}\n🔥 ${streak.current}\n${shareUrl}`;
 }
 
 // A compact one-line summary for the Home screen's featured card once today's run is finished —

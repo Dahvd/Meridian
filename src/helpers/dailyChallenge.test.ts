@@ -14,6 +14,7 @@ import {
   loadStreak,
   recordDailyCompletion,
   buildShareText,
+  formatDailyDate,
   parseDevDateOverride,
   resetAllDailyData,
   pickSeededCount,
@@ -211,6 +212,7 @@ describe('resetAllDailyData', () => {
 
 describe('share text', () => {
   const streak: StreakState = { current: 6, best: 9, lastCompletedPuzzle: 42 };
+  const dateStr = '2026-01-01';
 
   function run(round1: number | 'X', r2: 'perfect' | 'partial' | 'miss', r3: 'perfect' | 'partial' | 'miss', r4: 'perfect' | 'partial' | 'miss'): DailyRunState {
     return {
@@ -228,28 +230,35 @@ describe('share text', () => {
   }
 
   it('formats a solved round 1 with its guess count', () => {
-    const text = buildShareText(run(2, 'perfect', 'partial', 'miss'), streak);
-    expect(text).toBe('Meridian Daily #42 🌍\n🧭 2/5\n🟩🟨🟥\n🔥 6\nhttps://dahvd.github.io/Meridian/');
+    const text = buildShareText(run(2, 'perfect', 'partial', 'miss'), streak, dateStr);
+    expect(text).toBe('Meridian Daily — Jan 1, 2026 🌍\n🧭 2/5\n🟩🟨🟥\n🔥 6\nhttps://dahvd.github.io/Meridian/');
   });
 
   it('formats an unsolved round 1 as X', () => {
-    const text = buildShareText(run('X', 'perfect', 'perfect', 'perfect'), streak);
+    const text = buildShareText(run('X', 'perfect', 'perfect', 'perfect'), streak, dateStr);
     expect(text.split('\n')[1]).toBe('🧭 X/5');
   });
 
   it('covers every round 2-4 result combination without throwing', () => {
     const results: Array<'perfect' | 'partial' | 'miss'> = ['perfect', 'partial', 'miss'];
     for (const r2 of results) for (const r3 of results) for (const r4 of results) {
-      expect(() => buildShareText(run(1, r2, r3, r4), streak)).not.toThrow();
+      expect(() => buildShareText(run(1, r2, r3, r4), streak, dateStr)).not.toThrow();
     }
   });
 
   it('never contains a country name', () => {
-    const text = buildShareText(run(3, 'perfect', 'miss', 'partial'), streak);
+    const text = buildShareText(run(3, 'perfect', 'miss', 'partial'), streak, dateStr);
     const byCca2 = new Map(countries.map((c) => [c.cca2, c]));
     const peru = byCca2.get('PE')!;
     expect(text).not.toContain(peru.name.common);
     expect(text).not.toContain(peru.name.official);
+  });
+});
+
+describe('formatDailyDate', () => {
+  it('formats a calendar date string without shifting days across timezones', () => {
+    expect(formatDailyDate('2026-01-01')).toBe('Jan 1, 2026');
+    expect(formatDailyDate('2026-12-31')).toBe('Dec 31, 2026');
   });
 });
 
