@@ -38,9 +38,6 @@ export default function ClosestPopulationGame({ country, options, closestCca2, s
   }
 
   const optionCountries = options.map((code) => BY_CCA2.get(code)!);
-  const revealRows = done
-    ? [...optionCountries, country].sort((a, b) => a.population - b.population)
-    : [];
 
   const resultText = result === 'perfect'
     ? `Perfect! ${BY_CCA2.get(closestCca2)?.name.common} was the closest.`
@@ -59,54 +56,46 @@ export default function ClosestPopulationGame({ country, options, closestCca2, s
       <p className="map-question">
         Which of these has a population closest to <strong>{country.name.common}</strong>'s ({formatPop(country.population)})?
       </p>
+      {done && <p className="neighbor-result-summary">{resultText}</p>}
 
-      {!done && (
-        <div className="pop-pick-list">
-          {optionCountries.map((opt) => (
-            <button key={opt.cca2} className="pop-pick-btn" onClick={() => handlePick(opt.cca2)}>
+      <div className="pop-pick-list">
+        {optionCountries.map((opt) => {
+          const isClosest = opt.cca2 === closestCca2;
+          const isPick = opt.cca2 === pick;
+          const resultClass = !done
+            ? ''
+            : isClosest
+              ? 'pop-row-correct'
+              : isPick
+                ? 'pop-row-wrong-pick'
+                : '';
+          return (
+            <button
+              key={opt.cca2}
+              className={`pop-pick-btn${resultClass ? ` ${resultClass}` : ''}`}
+              onClick={() => handlePick(opt.cca2)}
+              disabled={done}
+            >
               <img src={getFlagUrl(opt.cca2)} alt="" className="pop-pick-flag" />
-              <span className="pop-pick-name">{opt.name.common}</span>
+              <span className="pop-pick-name">
+                {opt.name.common}
+                {done && isClosest && <span className="pop-reveal-tag">Closest</span>}
+                {done && isPick && <span className="pop-reveal-tag">Your pick</span>}
+              </span>
+              {done && <span className="pop-reveal-pop">{formatPop(opt.population)}</span>}
             </button>
-          ))}
-        </div>
-      )}
+          );
+        })}
+      </div>
 
       {done && (
-        <>
-          <p className="neighbor-result-summary">{resultText}</p>
-          <div className="pop-reveal-list">
-            {revealRows.map((c) => {
-              const isTarget = c.cca2 === country.cca2;
-              const isClosest = c.cca2 === closestCca2;
-              const isPick = c.cca2 === pick;
-              const rowClass = isTarget
-                ? 'pop-row-target'
-                : isClosest
-                  ? 'pop-row-correct'
-                  : isPick
-                    ? 'pop-row-wrong-pick'
-                    : '';
-              return (
-                <div key={c.cca2} className={`pop-reveal-row${rowClass ? ` ${rowClass}` : ''}`}>
-                  <img src={getFlagUrl(c.cca2)} alt="" className="pop-pick-flag" />
-                  <span className="pop-reveal-name">
-                    {c.name.common}
-                    {isTarget && <span className="pop-reveal-tag">Today</span>}
-                    {isClosest && !isTarget && <span className="pop-reveal-tag">Closest</span>}
-                    {isPick && <span className="pop-reveal-tag">Your pick</span>}
-                  </span>
-                  <span className="pop-reveal-pop">{formatPop(c.population)}</span>
-                </div>
-              );
-            })}
-          </div>
-          <button
-            className="start-btn"
-            onClick={() => onResult({ pick: pick!, result: result! })}
-          >
-            Continue
-          </button>
-        </>
+        <button
+          className="start-btn"
+          style={{ marginTop: 16 }}
+          onClick={() => onResult({ pick: pick!, result: result! })}
+        >
+          Continue
+        </button>
       )}
     </div>
   );
