@@ -19,3 +19,9 @@ export const STYLE_INCORRECT: PathOptions = { fillColor: '#991b1b', fillOpacity:
 export const STYLE_DIMMED: PathOptions = { fillColor: '#d4c5a9', fillOpacity: 0.2, color: '#9e8060', weight: 0.5 };
 // A neighbor the player should have picked but didn't — distinct from a wrong pick (STYLE_INCORRECT).
 export const STYLE_MISSED: PathOptions = { fillColor: '#b45309', fillOpacity: 0.6, color: '#92400e', weight: 2 };
+// Round 3's reveal map: the day's actual answer country needs to read as "the" answer even when a
+// correctly-picked neighbor is also green nearby — same hue, but a heavier, darker outline sets it
+// apart. A correctly-picked neighbor gets its own lighter green so it never gets mistaken for the
+// target itself.
+export const STYLE_TARGET: PathOptions = { fillColor: '#166534', fillOpacity: 0.65, color: '#052e16', weight: 3 };
+export const STYLE_CORRECT_PICK: PathOptions = { fillColor: '#4ade80', fillOpacity: 0.55, color: '#16a34a', weight: 2 };

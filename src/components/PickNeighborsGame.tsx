@@ -4,7 +4,15 @@ import L from 'leaflet';
 import 'leaflet/dist/leaflet.css';
 import type { Country } from '../types/country';
 import countriesData from '../data/countries.json';
-import { getISO, STYLE_CORRECT, STYLE_INCORRECT, STYLE_DIMMED, STYLE_MISSED, type GeoFeature } from '../helpers/mapStyles';
+import {
+  getISO,
+  STYLE_TARGET,
+  STYLE_CORRECT_PICK,
+  STYLE_INCORRECT,
+  STYLE_DIMMED,
+  STYLE_MISSED,
+  type GeoFeature,
+} from '../helpers/mapStyles';
 import { scoreNeighborPicks, type RoundResult } from '../helpers/dailyChallenge';
 
 const ALL_COUNTRIES = countriesData as unknown as Country[];
@@ -29,12 +37,12 @@ interface Props extends NeighborRoundData {
 }
 
 function revealStyle(iso: string, targetCca2: string, correctSet: Set<string>, pickSet: Set<string>): L.PathOptions {
-  if (iso === targetCca2) return STYLE_CORRECT;
+  if (iso === targetCca2) return STYLE_TARGET;
   const isOption = correctSet.has(iso) || pickSet.has(iso);
   if (!isOption) return STYLE_DIMMED;
   const wasPicked = pickSet.has(iso);
   const isCorrect = correctSet.has(iso);
-  if (isCorrect && wasPicked) return STYLE_CORRECT;
+  if (isCorrect && wasPicked) return STYLE_CORRECT_PICK;
   if (isCorrect && !wasPicked) return STYLE_MISSED;
   return STYLE_INCORRECT; // picked, not actually correct
 }
@@ -75,6 +83,15 @@ export default function PickNeighborsGame({ country, options, correctOptions, is
     if (done) return;
     const pickList = [...picks];
     setResult(scoreNeighborPicks(pickList, correctOptions));
+  }
+
+  // Hover labels for the target + its 6 options only — the rest of the map is unlabeled
+  // background clutter the player was never asked about.
+  function labelRevealFeature(feature: GeoFeature, layer: L.Layer) {
+    const iso = getISO(feature);
+    if (iso !== country.cca2 && !options.includes(iso)) return;
+    const name = BY_CCA2.get(iso)?.name.common ?? feature.properties?.NAME ?? iso;
+    (layer as L.Path).bindTooltip(name, { className: 'map-tooltip', sticky: true });
   }
 
   const questionText = isIslandFallback
@@ -129,12 +146,14 @@ export default function PickNeighborsGame({ country, options, correctOptions, is
                   key={country.cca2}
                   data={geoData}
                   style={(feature) => revealStyle(getISO(feature as GeoFeature), country.cca2, correctSet, picks)}
+                  onEachFeature={(feature, layer) => labelRevealFeature(feature as GeoFeature, layer)}
                 />
               )}
             </MapContainer>
           </div>
           <div className="neighbor-legend">
-            <span className="legend-item"><span className="legend-dot" style={{ background: '#166534' }} /> {country.name.common} / correct</span>
+            <span className="legend-item"><span className="legend-dot legend-dot-target" /> {country.name.common} (target)</span>
+            <span className="legend-item"><span className="legend-dot" style={{ background: '#4ade80' }} /> Correct pick</span>
             <span className="legend-item"><span className="legend-dot" style={{ background: '#b45309' }} /> Missed</span>
             <span className="legend-item"><span className="legend-dot" style={{ background: '#991b1b' }} /> Wrong pick</span>
           </div>
