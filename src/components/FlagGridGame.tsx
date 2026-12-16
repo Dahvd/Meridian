@@ -23,6 +23,9 @@ export default function FlagGridGame({ country, pool, currentRound, totalRounds,
   const [selected, setSelected] = useState<Country | null>(null);
   const { autoNext, toggle, nextAction, schedule } = useNextStep();
   const progress = ((currentRound + 1) / totalRounds) * 100;
+  // targetGrid is daily-mode-only — the daily always waits for a manual tap, same as rounds 1
+  // and 3, regardless of the player's practice-mode auto-next preference.
+  const isDaily = !!targetGrid;
 
   const byCca2 = useMemo(() => new Map([...FALLBACK, ...pool].map(c => [c.cca2, c])), [pool]);
 
@@ -36,7 +39,7 @@ export default function FlagGridGame({ country, pool, currentRound, totalRounds,
   function handleClick(opt: Country) {
     if (selected) return;
     setSelected(opt);
-    schedule(1000, () => onGuess(opt));
+    if (!isDaily) schedule(1000, () => onGuess(opt));
   }
 
   function cellClass(opt: Country) {
@@ -80,7 +83,15 @@ export default function FlagGridGame({ country, pool, currentRound, totalRounds,
           </button>
         ))}
       </div>
-      <NextControls nextAction={nextAction} autoNext={autoNext} toggle={toggle} />
+      {isDaily ? (
+        selected && (
+          <button className="start-btn" style={{ marginTop: 16 }} onClick={() => onGuess(selected)}>
+            Continue
+          </button>
+        )
+      ) : (
+        <NextControls nextAction={nextAction} autoNext={autoNext} toggle={toggle} />
+      )}
     </div>
   );
 }
