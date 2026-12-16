@@ -85,12 +85,12 @@ export default function PickNeighborsGame({ country, options, correctOptions, is
     setResult(scoreNeighborPicks(pickList, correctOptions));
   }
 
-  // Hover labels for the target + its 6 options only — the rest of the map is unlabeled
-  // background clutter the player was never asked about.
+  // Every country gets a hover label, not just the target + 6 options — binding ~240 lightweight
+  // tooltips costs nothing, and it satisfies the curious without cluttering the map with permanent text.
   function labelRevealFeature(feature: GeoFeature, layer: L.Layer) {
     const iso = getISO(feature);
-    if (iso !== country.cca2 && !options.includes(iso)) return;
-    const name = BY_CCA2.get(iso)?.name.common ?? feature.properties?.NAME ?? iso;
+    const name = BY_CCA2.get(iso)?.name.common ?? feature.properties?.NAME;
+    if (!name) return;
     (layer as L.Path).bindTooltip(name, { className: 'map-tooltip', sticky: true });
   }
 
