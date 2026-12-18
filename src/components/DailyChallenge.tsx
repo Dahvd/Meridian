@@ -32,7 +32,14 @@ function GameLoading() {
 
 const ALL_COUNTRIES = countriesData as unknown as Country[];
 const BY_CCA2 = new Map(ALL_COUNTRIES.map((c) => [c.cca2, c]));
-const META = dailyPoolMeta as { subregionByCca2: Record<string, string>; neighborsByCca2: Record<string, string[]> };
+const META = dailyPoolMeta as unknown as {
+  subregionByCca2: Record<string, string>;
+  neighborsByCca2: Record<string, string[]>;
+  // Real nearest-coastline distance (km), not centroid distance — see generateDailyPool.js for why
+  // that distinction matters (e.g. Bahrain vs. Saudi Arabia). Only present for no-usable-land-
+  // neighbor ("island fallback") countries, sorted ascending, one entry per same-region candidate.
+  islandNearestByCca2: Record<string, [string, number][]>;
+};
 
 // Round 2 distractors, hardest first: land neighbors, then same subregion, then same region,
 // then everyone else — the set of 8 is seeded so every player gets the same 9 flags; which cell
@@ -118,11 +125,18 @@ function buildNeighborRound(cca2: string, puzzleNo: number): NeighborRoundData {
 
   // Island fallback: correct = its actual nearest same-region countries (not a random pick from
   // a nearby pool — a player who knows the map will notice closer islands that got skipped over).
-  // Distractors = nearby other-region countries.
+  // Ranked by real nearest-coastline distance (islandNearestByCca2), not centroid distance — a
+  // small island can sit right next to a geographically huge country (e.g. Bahrain/Saudi Arabia)
+  // whose centroid is nowhere near its actual coast. Distractors = nearby other-region countries,
+  // where centroid distance is fine since they're not being claimed as "the closest".
   const sameRegion = MAP_RESOLVABLE_CODES.filter((c) => c !== cca2 && BY_CCA2.get(c)?.region === country.region);
   const maxCorrect = Math.min(4, Math.max(1, sameRegion.length));
   const correctCount = Math.min(maxCorrect, pickSeededCount(puzzleNo, 'round3-island-count', 1, maxCorrect));
-  const correctOptions = closestBy(country, sameRegion, correctCount);
+  const sameRegionSet = new Set(sameRegion);
+  const ranked = META.islandNearestByCca2[cca2]?.filter(([c]) => sameRegionSet.has(c)) ?? [];
+  const correctOptions = ranked.length > 0
+    ? ranked.slice(0, correctCount).map(([c]) => c)
+    : closestBy(country, sameRegion, correctCount);
 
   const otherRegion = MAP_RESOLVABLE_CODES.filter((c) => c !== cca2 && BY_CCA2.get(c)?.region !== country.region);
   const distractorCount = 6 - correctOptions.length;

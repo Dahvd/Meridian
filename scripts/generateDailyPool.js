@@ -88,3 +88,77 @@ for (const cca2 of pool) {
 
 console.log(`\nNo-usable-land-neighbor pool countries (${noUsableNeighbors.length}): ${noUsableNeighbors.join(', ')}`);
 console.log(`Unresolvable border codes (${unresolved.size}): ${[...unresolved].sort().join(', ')}`);
+
+// --- Island-fallback "nearest same-region country" ranking (real coastline distance) ---
+//
+// Round 3's island fallback (no land neighbors) marks a country's nearest same-region countries
+// as "correct". Centroid-to-centroid distance gets this wrong for islands that sit right next to
+// a geographically huge country — e.g. Bahrain's centroid-to-centroid distance to Saudi Arabia is
+// ~570km (Saudi Arabia's centroid is deep inland) even though its actual coast is ~25km away via
+// the King Fahd Causeway, so Bahrain's island-fallback list wrongly skipped Saudi Arabia in favor
+// of more distant countries whose centroids simply happen to sit closer to Bahrain's.
+//
+// Fixed by computing real nearest-point-on-coastline distance from the actual geojson shapes
+// (sampled, not every vertex — this is a ranking signal, not a precise measurement) for every
+// no-usable-neighbor country against its same-region candidates, and shipping that precomputed
+// ranking instead of relying on centroid distance at runtime.
+
+function toRad(deg) {
+  return (deg * Math.PI) / 180;
+}
+
+function haversineLonLat(a, b) {
+  const R = 6371;
+  const dLat = toRad(b[1] - a[1]);
+  const dLng = toRad(b[0] - a[0]);
+  const h = Math.sin(dLat / 2) ** 2 + Math.cos(toRad(a[1])) * Math.cos(toRad(b[1])) * Math.sin(dLng / 2) ** 2;
+  return 2 * R * Math.asin(Math.sqrt(h));
+}
+
+// Evenly-spaced sample of a feature's boundary points (every ring, every part) — capped so the
+// pairwise nearest-distance search below stays fast even against huge, detailed coastlines.
+const MAX_SAMPLE_POINTS = 120;
+function sampleBoundaryPoints(geometry) {
+  const rings = geometry.type === 'Polygon' ? geometry.coordinates
+    : geometry.type === 'MultiPolygon' ? geometry.coordinates.flat()
+    : [];
+  const all = rings.flat();
+  if (all.length <= MAX_SAMPLE_POINTS) return all;
+  const step = all.length / MAX_SAMPLE_POINTS;
+  const sampled = [];
+  for (let i = 0; i < MAX_SAMPLE_POINTS; i++) sampled.push(all[Math.floor(i * step)]);
+  return sampled;
+}
+
+const boundaryPointsByCca2 = new Map();
+for (const f of geojson.features) {
+  const cca2 = isoA2(f);
+  if (cca2) boundaryPointsByCca2.set(cca2, sampleBoundaryPoints(f.geometry));
+}
+
+function nearestBoundaryDistanceKm(cca2A, cca2B) {
+  const a = boundaryPointsByCca2.get(cca2A);
+  const b = boundaryPointsByCca2.get(cca2B);
+  let min = Infinity;
+  for (const pa of a) {
+    for (const pb of b) {
+      const d = haversineLonLat(pa, pb);
+      if (d < min) min = d;
+    }
+  }
+  return min;
+}
+
+const islandNearestByCca2 = {};
+for (const cca2 of noUsableNeighbors) {
+  const country = byCca2.get(cca2);
+  const sameRegionCandidates = pool.filter((c) => c !== cca2 && byCca2.get(c)?.region === country.region);
+  islandNearestByCca2[cca2] = sameRegionCandidates
+    .map((c) => [c, Math.round(nearestBoundaryDistanceKm(cca2, c) * 10) / 10])
+    .sort((a, b) => a[1] - b[1]);
+}
+
+const metaWithIslandNearest = JSON.parse(readFileSync('src/data/dailyPoolMeta.json', 'utf8'));
+metaWithIslandNearest.islandNearestByCca2 = islandNearestByCca2;
+writeFileSync('src/data/dailyPoolMeta.json', JSON.stringify(metaWithIslandNearest));
+console.log(`Saved real-coastline nearest-neighbor rankings for ${noUsableNeighbors.length} island-fallback countries to src/data/dailyPoolMeta.json`);
