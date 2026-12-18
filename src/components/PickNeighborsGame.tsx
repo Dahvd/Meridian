@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { MapContainer, GeoJSON } from 'react-leaflet';
 import L from 'leaflet';
 import 'leaflet/dist/leaflet.css';
@@ -51,7 +51,6 @@ export default function PickNeighborsGame({ country, options, correctOptions, is
   const [picks, setPicks] = useState<Set<string>>(new Set());
   const [result, setResult] = useState<RoundResult | null>(null);
   const [geoData, setGeoData] = useState<GeoJSON.FeatureCollection | null>(null);
-  const mapRef = useRef<L.Map | null>(null);
   const progress = ((currentRound + 1) / totalRounds) * 100;
   const done = result !== null;
   const correctSet = new Set(correctOptions);
@@ -60,14 +59,16 @@ export default function PickNeighborsGame({ country, options, correctOptions, is
     fetch(`${import.meta.env.BASE_URL}countries.geojson`).then((r) => r.json()).then(setGeoData);
   }, []);
 
-  useEffect(() => {
-    if (!done || !geoData || !mapRef.current) return;
+  // Computed from the real shapes so the map mounts already framed on the target + its options —
+  // passed as MapContainer's `bounds` (its initial view), not fitBounds-after-mount, so there's no
+  // zoomed-out-world-then-jump-in flash.
+  const revealBounds = useMemo(() => {
+    if (!geoData) return null;
     const relevant = new Set([country.cca2, ...options]);
     const features = geoData.features.filter((f) => relevant.has(getISO(f as GeoFeature)));
-    if (features.length === 0) return;
-    const layer = L.geoJSON({ type: 'FeatureCollection', features } as GeoJSON.GeoJsonObject);
-    mapRef.current.fitBounds(layer.getBounds().pad(0.4));
-  }, [done, geoData, country.cca2, options]);
+    if (features.length === 0) return null;
+    return L.geoJSON({ type: 'FeatureCollection', features } as GeoJSON.GeoJsonObject).getBounds().pad(0.4);
+  }, [geoData, country.cca2, options]);
 
   function togglePick(code: string) {
     if (done) return;
@@ -159,25 +160,23 @@ export default function PickNeighborsGame({ country, options, correctOptions, is
             })}
           </div>
           <div className="map-wrap" style={{ marginBottom: 12 }}>
-            <MapContainer
-              ref={mapRef}
-              center={[20, 10]}
-              zoom={2}
-              zoomControl={true}
-              scrollWheelZoom={true}
-              dragging={true}
-              doubleClickZoom={true}
-              style={{ height: '100%', width: '100%', background: '#b8d4e8' }}
-            >
-              {geoData && (
+            {geoData && revealBounds && (
+              <MapContainer
+                bounds={revealBounds}
+                zoomControl={true}
+                scrollWheelZoom={true}
+                dragging={true}
+                doubleClickZoom={true}
+                style={{ height: '100%', width: '100%', background: '#b8d4e8' }}
+              >
                 <GeoJSON
                   key={country.cca2}
                   data={geoData}
                   style={(feature) => revealStyle(getISO(feature as GeoFeature), country.cca2, correctSet, picks)}
                   onEachFeature={(feature, layer) => labelRevealFeature(feature as GeoFeature, layer)}
                 />
-              )}
-            </MapContainer>
+              </MapContainer>
+            )}
           </div>
           <div className="neighbor-legend">
             <span className="legend-item"><span className="legend-dot legend-dot-target" /> {country.name.common} (target)</span>
