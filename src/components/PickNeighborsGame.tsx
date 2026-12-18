@@ -36,6 +36,17 @@ interface Props extends NeighborRoundData {
   onResult: (result: PickNeighborsResult) => void;
 }
 
+// Picks the ring with the most points as a cheap proxy for "the mainland" — exact area would be
+// more precise, but point count is enough to separate a country's main landmass from a sliver of
+// an overseas territory, which is all this is used for (see revealBounds below).
+function largestPolygonPart(geometry: GeoJSON.Geometry): GeoJSON.Polygon['coordinates'] | null {
+  const parts = geometry.type === 'Polygon' ? [geometry.coordinates]
+    : geometry.type === 'MultiPolygon' ? geometry.coordinates
+    : [];
+  if (parts.length === 0) return null;
+  return parts.reduce((best, part) => (part[0].length > best[0].length ? part : best));
+}
+
 function revealStyle(iso: string, targetCca2: string, correctSet: Set<string>, pickSet: Set<string>): L.PathOptions {
   if (iso === targetCca2) return STYLE_TARGET;
   const isOption = correctSet.has(iso) || pickSet.has(iso);
@@ -62,12 +73,32 @@ export default function PickNeighborsGame({ country, options, correctOptions, is
   // Computed from the real shapes so the map mounts already framed on the target + its options —
   // passed as MapContainer's `bounds` (its initial view), not fitBounds-after-mount, so there's no
   // zoomed-out-world-then-jump-in flash.
+  //
+  // Framed on each feature's largest part only: a handful of countries (France, Netherlands, UK,
+  // Russia, USA, Denmark...) bundle a far-flung overseas territory into the same geojson feature
+  // as their mainland (e.g. France's single "FR" shape includes French Guiana, in South America,
+  // and Guadeloupe/Martinique/Réunion/Mayotte). Framing on the *whole* geometry would blow the
+  // bounds out to span from Europe to South America whenever one of those is an option, leaving
+  // every actually-relevant country squeezed into a corner. The full shape still renders (and is
+  // still correctly colored/labeled if a player pans out to it) — only the initial framing ignores
+  // the parts smaller than the mainland.
   const revealBounds = useMemo(() => {
     if (!geoData) return null;
     const relevant = new Set([country.cca2, ...options]);
     const features = geoData.features.filter((f) => relevant.has(getISO(f as GeoFeature)));
     if (features.length === 0) return null;
-    return L.geoJSON({ type: 'FeatureCollection', features } as GeoJSON.GeoJsonObject).getBounds().pad(0.4);
+    let bounds: L.LatLngBounds | null = null;
+    for (const feature of features) {
+      const mainPart = largestPolygonPart(feature.geometry);
+      if (!mainPart) continue;
+      const partBounds = L.geoJSON({
+        type: 'Feature',
+        properties: {},
+        geometry: { type: 'Polygon', coordinates: mainPart },
+      } as GeoJSON.Feature).getBounds();
+      bounds = bounds ? bounds.extend(partBounds) : partBounds;
+    }
+    return bounds?.pad(0.4) ?? null;
   }, [geoData, country.cca2, options]);
 
   function togglePick(code: string) {
