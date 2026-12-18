@@ -1,8 +1,8 @@
 // Run with: node scripts/fetch-geojson.js
 // Downloads Natural Earth's ne_50m_admin_0_countries dataset, strips every feature's
-// properties down to only what the app reads, simplifies the geometry to keep the file small,
-// and saves it as public/countries.geojson. Re-run to refresh map data (Natural Earth releases
-// rarely change).
+// properties down to only what the app reads, trims a couple of countries' bundled overseas
+// territories (see geoOverseas.js), simplifies the geometry to keep the file small, and saves it
+// as public/countries.geojson. Re-run to refresh map data (Natural Earth releases rarely change).
 //
 // Simplification is split by feature complexity rather than applied as one flat percentage:
 // a single global percentage (mapshaper's visvalingam ranks points by effective area across the
@@ -16,6 +16,7 @@
 
 import { writeFileSync } from 'fs';
 import mapshaper from 'mapshaper';
+import { trimOverseasTerritories } from './geoOverseas.js';
 
 const SOURCE_URL =
   'https://raw.githubusercontent.com/nvkelso/natural-earth-vector/master/geojson/ne_50m_admin_0_countries.geojson';
@@ -48,8 +49,11 @@ const res = await fetch(SOURCE_URL);
 if (!res.ok) throw new Error(`Fetch error: ${res.status}`);
 const raw = JSON.parse(await res.text());
 
-const small = { type: 'FeatureCollection', features: raw.features.filter((f) => countVertices(f.geometry) < VERTEX_SPLIT) };
-const large = { type: 'FeatureCollection', features: raw.features.filter((f) => countVertices(f.geometry) >= VERTEX_SPLIT) };
+console.log('Trimming bundled overseas territories (see geoOverseas.js)...');
+const trimmed = trimOverseasTerritories(raw.features);
+
+const small = { type: 'FeatureCollection', features: trimmed.filter((f) => countVertices(f.geometry) < VERTEX_SPLIT) };
+const large = { type: 'FeatureCollection', features: trimmed.filter((f) => countVertices(f.geometry) >= VERTEX_SPLIT) };
 console.log(`Splitting ${raw.features.length} features: ${small.features.length} simple, ${large.features.length} complex`);
 
 console.log('Stripping properties and simplifying the complex-shape half...');
