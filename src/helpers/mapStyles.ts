@@ -3,13 +3,52 @@
 // a component file isn't viable here — react-refresh's lint rule blocks exporting non-components
 // from a component file — so this lives as its own helper, same as countryCompare.ts.
 
-import type { PathOptions } from 'leaflet';
+import L, { type PathOptions } from 'leaflet';
 
 export type GeoFeature = GeoJSON.Feature<GeoJSON.Geometry, { ISO_A2: string; ISO_A2_EH: string; NAME: string }>;
 
 export function getISO(feature: GeoFeature): string {
   const iso = feature.properties?.ISO_A2;
   return !iso || iso === '-99' ? (feature.properties?.ISO_A2_EH ?? '') : iso;
+}
+
+// Picks the ring with the most points as a cheap proxy for "the mainland" — exact area would be
+// more precise, but point count is enough to separate a country's main landmass from a sliver of
+// an overseas territory, which is all this is used for (see boundsFromLargestPart below).
+function largestPolygonPart(geometry: GeoJSON.Geometry): GeoJSON.Polygon['coordinates'] | null {
+  const parts = geometry.type === 'Polygon' ? [geometry.coordinates]
+    : geometry.type === 'MultiPolygon' ? geometry.coordinates
+    : [];
+  if (parts.length === 0) return null;
+  return parts.reduce((best, part) => (part[0].length > best[0].length ? part : best));
+}
+
+// A handful of countries (Norway+Svalbard+Bouvet Island, Chile+Easter Island, USA+Alaska/Hawaii,
+// Russia, France's former overseas departments before they were trimmed out, ...) bundle a
+// geographically remote part into the same geojson feature as their mainland. Framing a map on the
+// *whole* feature's bounds blows the view out to fit that remote part too, shrinking the actual
+// recognizable landmass to a speck — most dramatically Norway, whose feature also includes Bouvet
+// Island near Antarctica, ~13,300km from the mainland. Framing on the largest part only keeps the
+// initial view centered on the part a player would actually recognize; the full geometry still
+// renders (and is still reachable by panning out), this only affects what's immediately in frame.
+export function boundsFromLargestPart(feature: GeoJSON.Feature): L.LatLngBounds | null {
+  const mainPart = largestPolygonPart(feature.geometry);
+  if (!mainPart) return null;
+  const bounds = L.geoJSON({
+    type: 'Feature',
+    properties: {},
+    geometry: { type: 'Polygon', coordinates: mainPart },
+  } as GeoJSON.Feature).getBounds();
+
+  // Antarctica's main ring circles the entire globe at the pole (lon -180 to 180), which isn't a
+  // real "shape to frame a map on" — Web Mercator can't sensibly render anything that close to a
+  // pole anyway. Treat it like "no usable shape" rather than fitting a view that either renders a
+  // blank sliver or, depending on container aspect ratio, nothing visible at all.
+  const west = bounds.getWest();
+  const east = bounds.getEast();
+  if (east - west > 300) return null;
+
+  return bounds;
 }
 
 export const STYLE_DEFAULT: PathOptions = { fillColor: '#c9b48a', fillOpacity: 0.55, color: '#9e8060', weight: 1 };

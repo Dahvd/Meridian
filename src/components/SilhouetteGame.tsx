@@ -8,6 +8,7 @@ import { useNextStep } from '../hooks/useNextStep';
 import SearchInput from './SearchInput';
 import NextControls from './NextControls';
 import ProgressHeader from './ProgressHeader';
+import { boundsFromLargestPart } from '../helpers/mapStyles';
 
 type GeoFeature = GeoJSON.Feature<GeoJSON.Geometry, { ISO_A2: string; ISO_A2_EH: string }>;
 
@@ -44,14 +45,15 @@ export default function SilhouetteGame({ country, options, currentRound, totalRo
     fetch(`${import.meta.env.BASE_URL}countries.geojson`).then(r => r.json()).then(setGeoData);
   }, []);
 
-  // Auto-skip countries with no GeoJSON feature (not penalised)
+  // Auto-skip countries with no usable GeoJSON shape to frame a view on (not penalised) — either no
+  // feature at all, or one whose only "shape" is unrenderable (Antarctica's ring circles the pole).
   useEffect(() => {
     if (!geoData) return;
-    const hasFeature = geoData.features.some(f => getISO(f as GeoFeature) === country.cca2);
-    if (!hasFeature) { onGuess(country); return; }
+    const feature = geoData.features.find(f => getISO(f as GeoFeature) === country.cca2);
+    const bounds = feature && boundsFromLargestPart(feature);
+    if (!bounds) { onGuess(country); return; }
     if (!mapRef.current) return;
-    const layer = L.geoJSON(geoData.features.find(f => getISO(f as GeoFeature) === country.cca2) as GeoJSON.GeoJsonObject);
-    mapRef.current.fitBounds(layer.getBounds().pad(0.3));
+    mapRef.current.fitBounds(bounds.pad(0.3));
   }, [geoData, country.cca2]); // eslint-disable-line react-hooks/exhaustive-deps
 
   function handlePick(opt: Country, hintUsed?: boolean) {

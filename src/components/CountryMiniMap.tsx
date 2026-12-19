@@ -3,6 +3,7 @@ import { MapContainer, GeoJSON, TileLayer, useMap } from 'react-leaflet';
 import L from 'leaflet';
 import 'leaflet/dist/leaflet.css';
 import type { Country } from '../types/country';
+import { boundsFromLargestPart } from '../helpers/mapStyles';
 
 type GeoFeature = GeoJSON.Feature<GeoJSON.Geometry, { ISO_A2: string; ISO_A2_EH: string }>;
 
@@ -56,7 +57,8 @@ function MapInner({ country, geoData, onExpand }: { country: Country; geoData: G
     if (!geoData || !mapRef.current) return;
     const feature = geoData.features.find(f => getISO(f as GeoFeature) === country.cca2);
     if (!feature) return;
-    const bounds = L.geoJSON(feature as GeoJSON.GeoJsonObject).getBounds();
+    const bounds = boundsFromLargestPart(feature);
+    if (!bounds) return;
     const size = Math.max(
       bounds.getNorthEast().lat - bounds.getSouthWest().lat,
       bounds.getNorthEast().lng - bounds.getSouthWest().lng,

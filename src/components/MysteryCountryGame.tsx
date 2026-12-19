@@ -8,6 +8,7 @@ import { buildRow, cluesFor, formatArea, formatPop, getHemisphere, tileColor, ty
 import { ROUND1_MAX_GUESSES } from '../helpers/dailyChallenge';
 import SearchInput from './SearchInput';
 import ProgressHeader from './ProgressHeader';
+import { boundsFromLargestPart } from '../helpers/mapStyles';
 
 type GeoFeature = GeoJSON.Feature<GeoJSON.Geometry, { ISO_A2: string; ISO_A2_EH: string }>;
 
@@ -123,8 +124,8 @@ export default function MysteryCountryGame({ country, currentRound, totalRounds,
     if (!geoData || !mapRef.current) return;
     const feature = geoData.features.find((f) => getISO(f as GeoFeature) === country.cca2);
     if (!feature) return;
-    const layer = L.geoJSON(feature as GeoJSON.GeoJsonObject);
-    mapRef.current.fitBounds(layer.getBounds().pad(0.3));
+    const bounds = boundsFromLargestPart(feature);
+    if (bounds) mapRef.current.fitBounds(bounds.pad(0.3));
   }, [geoData, country.cca2]);
 
   const done = finalResult !== null;

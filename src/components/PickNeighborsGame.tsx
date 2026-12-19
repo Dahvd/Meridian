@@ -6,6 +6,7 @@ import type { Country } from '../types/country';
 import countriesData from '../data/countries.json';
 import {
   getISO,
+  boundsFromLargestPart,
   STYLE_TARGET,
   STYLE_CORRECT_PICK,
   STYLE_INCORRECT,
@@ -35,17 +36,6 @@ interface Props extends NeighborRoundData {
   currentRound: number;
   totalRounds: number;
   onResult: (result: PickNeighborsResult) => void;
-}
-
-// Picks the ring with the most points as a cheap proxy for "the mainland" — exact area would be
-// more precise, but point count is enough to separate a country's main landmass from a sliver of
-// an overseas territory, which is all this is used for (see revealBounds below).
-function largestPolygonPart(geometry: GeoJSON.Geometry): GeoJSON.Polygon['coordinates'] | null {
-  const parts = geometry.type === 'Polygon' ? [geometry.coordinates]
-    : geometry.type === 'MultiPolygon' ? geometry.coordinates
-    : [];
-  if (parts.length === 0) return null;
-  return parts.reduce((best, part) => (part[0].length > best[0].length ? part : best));
 }
 
 function revealStyle(iso: string, targetCca2: string, correctSet: Set<string>, pickSet: Set<string>): L.PathOptions {
@@ -90,13 +80,8 @@ export default function PickNeighborsGame({ country, options, correctOptions, is
     if (features.length === 0) return null;
     let bounds: L.LatLngBounds | null = null;
     for (const feature of features) {
-      const mainPart = largestPolygonPart(feature.geometry);
-      if (!mainPart) continue;
-      const partBounds = L.geoJSON({
-        type: 'Feature',
-        properties: {},
-        geometry: { type: 'Polygon', coordinates: mainPart },
-      } as GeoJSON.Feature).getBounds();
+      const partBounds = boundsFromLargestPart(feature);
+      if (!partBounds) continue;
       bounds = bounds ? bounds.extend(partBounds) : partBounds;
     }
     return bounds?.pad(0.4) ?? null;
