@@ -7,6 +7,7 @@ import type { Difficulty } from '../hooks/useGameLogic';
 import { useNextStep } from '../hooks/useNextStep';
 import SearchInput from './SearchInput';
 import NextControls from './NextControls';
+import ProgressHeader from './ProgressHeader';
 
 type GeoFeature = GeoJSON.Feature<GeoJSON.Geometry, { ISO_A2: string; ISO_A2_EH: string }>;
 
@@ -84,13 +85,11 @@ export default function SilhouetteGame({ country, options, currentRound, totalRo
 
   return (
     <div className="card map-card">
-      <div className="progress-header">
-        <span className="round-label">Round {currentRound + 1} of {totalRounds}</span>
-        <button className="give-up-btn" onClick={onGiveUp}>Give up</button>
-      </div>
-      <div className="progress-bar-track">
-        <div className="progress-bar-fill" style={{ width: `${progress}%` }} />
-      </div>
+      <ProgressHeader
+        label={`Round ${currentRound + 1} of ${totalRounds}`}
+        progress={progress}
+        rightSlot={<button className="give-up-btn" onClick={onGiveUp}>Give up</button>}
+      />
       <p className="map-question">Which country is this?</p>
 
       <div className="map-wrap" style={{ marginBottom: 20 }}>

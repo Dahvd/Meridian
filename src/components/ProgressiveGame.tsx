@@ -13,6 +13,7 @@ import {
   getHemisphere,
 } from '../helpers/countryCompare';
 import SearchInput from './SearchInput';
+import ProgressHeader from './ProgressHeader';
 
 // Leaflet is a sizeable dependency — only load it once a round actually ends.
 const CountryMiniMap = lazy(() => import('./CountryMiniMap'));
@@ -95,12 +96,12 @@ export default function ProgressiveGame({ country, pool, onGuess, onGiveUp }: Pr
 
   return (
     <div className="card">
-      <div className="progress-header">
-        <span className="round-label">Countryle</span>
-        {!done && !revealed && (
+      <ProgressHeader
+        label="Countryle"
+        rightSlot={!done && !revealed && (
           <button className="give-up-btn" onClick={() => setRevealed(true)}>Give up</button>
         )}
-      </div>
+      />
 
       <div className="prog-table">
       <div className="prog-header-row">

@@ -1,6 +1,7 @@
 import { useState, useMemo } from 'react';
 import { useNextStep } from '../hooks/useNextStep';
 import NextControls from './NextControls';
+import ProgressHeader from './ProgressHeader';
 import type { Country } from '../types/country';
 import { shuffle, getFlagUrl } from '../helpers/countryHelpers';
 import countriesData from '../data/countries.json';
@@ -114,13 +115,11 @@ export default function OddOneOutGame({ country, pool, currentRound, totalRounds
 
   return (
     <div className="card">
-      <div className="progress-header">
-        <span className="round-label">Round {currentRound + 1} of {totalRounds}</span>
-        <button className="give-up-btn" onClick={onGiveUp}>Give up</button>
-      </div>
-      <div className="progress-bar-track">
-        <div className="progress-bar-fill" style={{ width: `${progress}%` }} />
-      </div>
+      <ProgressHeader
+        label={`Round ${currentRound + 1} of ${totalRounds}`}
+        progress={progress}
+        rightSlot={<button className="give-up-btn" onClick={onGiveUp}>Give up</button>}
+      />
       <p className="map-question" style={{ marginBottom: 20 }}>Which country doesn't belong?</p>
       <div className="odd-grid">
         {group.countries.map(opt => (

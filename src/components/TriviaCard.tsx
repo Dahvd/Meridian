@@ -4,6 +4,7 @@ import type { Difficulty } from '../hooks/useGameLogic';
 import { useNextStep } from '../hooks/useNextStep';
 import { getFlagUrl } from '../helpers/countryHelpers';
 import NextControls from './NextControls';
+import ProgressHeader from './ProgressHeader';
 
 interface Props {
   question: FactQuestion;
@@ -65,18 +66,16 @@ export default function TriviaCard({
 
   return (
     <div className="card">
-      <div className="progress-header">
-        <span className="round-label">
-          {endless ? `Round ${currentRound + 1}` : `Round ${currentRound + 1} of ${totalRounds}`}
-        </span>
-        <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-          <span className={`player-badge trivia-badge ${badgeClass}`}>{question.category}</span>
-          <button className="give-up-btn" onClick={onGiveUp}>Give up</button>
-        </div>
-      </div>
-      <div className="progress-bar-track">
-        <div className="progress-bar-fill" style={{ width: `${progress}%` }} />
-      </div>
+      <ProgressHeader
+        label={endless ? `Round ${currentRound + 1}` : `Round ${currentRound + 1} of ${totalRounds}`}
+        progress={progress}
+        rightSlot={
+          <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+            <span className={`player-badge trivia-badge ${badgeClass}`}>{question.category}</span>
+            <button className="give-up-btn" onClick={onGiveUp}>Give up</button>
+          </div>
+        }
+      />
 
       {showFlag && (
         <div className="trivia-flag-hint">

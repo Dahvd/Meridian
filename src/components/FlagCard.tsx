@@ -5,6 +5,7 @@ import { useNextStep } from '../hooks/useNextStep';
 import { getFlagUrl } from '../helpers/countryHelpers';
 import SearchInput from './SearchInput';
 import NextControls from './NextControls';
+import ProgressHeader from './ProgressHeader';
 
 interface Props {
   country: Country;
@@ -42,13 +43,11 @@ export default function FlagCard({ country, options, currentRound, totalRounds, 
 
   return (
     <div className="card">
-      <div className="progress-header">
-        <span className="round-label">{endless ? `Round ${currentRound + 1}` : `Round ${currentRound + 1} of ${totalRounds}`}</span>
-        <button className="give-up-btn" onClick={onGiveUp}>Give up</button>
-      </div>
-      <div className="progress-bar-track">
-        <div className="progress-bar-fill" style={{ width: `${progress}%` }} />
-      </div>
+      <ProgressHeader
+        label={endless ? `Round ${currentRound + 1}` : `Round ${currentRound + 1} of ${totalRounds}`}
+        progress={progress}
+        rightSlot={<button className="give-up-btn" onClick={onGiveUp}>Give up</button>}
+      />
       <div className="flag-container">
         <img
           className="flag-img"

@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { useNextStep } from '../hooks/useNextStep';
 import NextControls from './NextControls';
+import ProgressHeader from './ProgressHeader';
 import { MapContainer, GeoJSON, useMap } from 'react-leaflet';
 import L from 'leaflet';
 import 'leaflet/dist/leaflet.css';
@@ -149,13 +150,11 @@ export default function MapGame({ country, currentRound, totalRounds, onGuess, o
 
   return (
     <div className="card map-card">
-      <div className="progress-header">
-        <span className="round-label">Round {currentRound + 1} of {totalRounds}</span>
-        <button className="give-up-btn" onClick={onGiveUp}>Give up</button>
-      </div>
-      <div className="progress-bar-track">
-        <div className="progress-bar-fill" style={{ width: `${progress}%` }} />
-      </div>
+      <ProgressHeader
+        label={`Round ${currentRound + 1} of ${totalRounds}`}
+        progress={progress}
+        rightSlot={<button className="give-up-btn" onClick={onGiveUp}>Give up</button>}
+      />
       <p className="map-question">
         Find <strong>{country.name.common}</strong> on the map
       </p>

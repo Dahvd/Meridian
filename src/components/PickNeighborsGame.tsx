@@ -14,6 +14,7 @@ import {
   type GeoFeature,
 } from '../helpers/mapStyles';
 import { scoreNeighborPicks, type RoundResult } from '../helpers/dailyChallenge';
+import ProgressHeader from './ProgressHeader';
 
 const ALL_COUNTRIES = countriesData as unknown as Country[];
 const BY_CCA2 = new Map(ALL_COUNTRIES.map((c) => [c.cca2, c]));
@@ -136,12 +137,7 @@ export default function PickNeighborsGame({ country, options, correctOptions, is
 
   return (
     <div className="card">
-      <div className="progress-header">
-        <span className="round-label">Round {currentRound + 1} of {totalRounds} — Pick Its Neighbors</span>
-      </div>
-      <div className="progress-bar-track">
-        <div className="progress-bar-fill" style={{ width: `${progress}%` }} />
-      </div>
+      <ProgressHeader label={`Round ${currentRound + 1} of ${totalRounds} — Pick Its Neighbors`} progress={progress} />
       <p className="map-question">{questionText}</p>
 
       {!done && (
