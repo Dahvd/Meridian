@@ -3,7 +3,7 @@ import { MapContainer, GeoJSON, TileLayer, useMap } from 'react-leaflet';
 import L from 'leaflet';
 import 'leaflet/dist/leaflet.css';
 import type { Country } from '../types/country';
-import { boundsFromLargestPart, getISO, type GeoFeature } from '../helpers/mapStyles';
+import { boundsFromLargestPart, findFeatureByISO, getISO, type GeoFeature } from '../helpers/mapStyles';
 
 const STYLE_DEFAULT: L.PathOptions = {
   fillColor: '#000', fillOpacity: 0, color: '#9e8060', weight: 0.5,
@@ -48,7 +48,7 @@ function MapInner({ country, geoData, onExpand }: { country: Country; geoData: G
 
   useEffect(() => {
     if (!geoData || !mapRef.current) return;
-    const feature = geoData.features.find(f => getISO(f as GeoFeature) === country.cca2);
+    const feature = findFeatureByISO(geoData.features as GeoFeature[], country.cca2);
     if (!feature) return;
     const bounds = boundsFromLargestPart(feature);
     if (!bounds) return;

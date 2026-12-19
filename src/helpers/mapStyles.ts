@@ -42,6 +42,27 @@ function largestPolygonPart(geometry: GeoJSON.Geometry): GeoJSON.Polygon['coordi
   return parts.reduce((best, part) => (ringArea(part[0]) > ringArea(best[0]) ? part : best));
 }
 
+// A small number of ISO codes are shared by more than one geojson feature — a country and one of
+// its own small territories that Natural Earth represents as a fully separate feature rather than
+// an extra part of the country's own MultiPolygon (e.g. France's mainland feature and its separate
+// "Clipperton I." feature both carry ISO_A2 'FR'; same for Kazakhstan/Baikonur, Brazil/Brazilian
+// I., Australia/its three Indian & Coral Sea territories). Naively taking the first or last match
+// out of `features` makes the result depend on array order rather than which one is actually
+// "the country" — harmless today only because Natural Earth happens to list the real country
+// first, but silently wrong the moment that ordering ever changes. Picking by largest area, same
+// principle as largestPolygonPart above, is correct regardless of order.
+export function findFeatureByISO(features: GeoFeature[], cca2: string): GeoFeature | undefined {
+  let best: GeoFeature | undefined;
+  let bestArea = -1;
+  for (const f of features) {
+    if (getISO(f) !== cca2) continue;
+    const part = largestPolygonPart(f.geometry);
+    const area = part ? ringArea(part[0]) : 0;
+    if (area > bestArea) { best = f; bestArea = area; }
+  }
+  return best;
+}
+
 // A handful of countries (Norway+Svalbard+Bouvet Island, Chile+Easter Island, USA+Alaska/Hawaii,
 // Russia, France's former overseas departments before they were trimmed out, ...) bundle a
 // geographically remote part into the same geojson feature as their mainland. Framing a map on the

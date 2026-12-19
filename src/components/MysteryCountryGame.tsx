@@ -8,7 +8,7 @@ import { buildRow, cluesFor, formatArea, formatPop, getHemisphere, tileColor, ty
 import { ROUND1_MAX_GUESSES } from '../helpers/dailyChallenge';
 import SearchInput from './SearchInput';
 import ProgressHeader from './ProgressHeader';
-import { boundsFromLargestPart, getISO, type GeoFeature } from '../helpers/mapStyles';
+import { boundsFromLargestPart, findFeatureByISO, getISO, type GeoFeature } from '../helpers/mapStyles';
 
 function Arrow({ dir }: { dir: Dir }) {
   if (dir === 'match') return null;
@@ -115,7 +115,7 @@ export default function MysteryCountryGame({ country, currentRound, totalRounds,
 
   useEffect(() => {
     if (!geoData || !mapRef.current) return;
-    const feature = geoData.features.find((f) => getISO(f as GeoFeature) === country.cca2);
+    const feature = findFeatureByISO(geoData.features as GeoFeature[], country.cca2);
     if (!feature) return;
     const bounds = boundsFromLargestPart(feature);
     if (bounds) mapRef.current.fitBounds(bounds.pad(0.3));

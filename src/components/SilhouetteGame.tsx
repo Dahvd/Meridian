@@ -8,7 +8,7 @@ import { useNextStep } from '../hooks/useNextStep';
 import SearchInput from './SearchInput';
 import NextControls from './NextControls';
 import ProgressHeader from './ProgressHeader';
-import { boundsFromLargestPart, getISO, type GeoFeature } from '../helpers/mapStyles';
+import { boundsFromLargestPart, findFeatureByISO, getISO, type GeoFeature } from '../helpers/mapStyles';
 
 interface Props {
   country: Country;
@@ -42,7 +42,7 @@ export default function SilhouetteGame({ country, options, currentRound, totalRo
   // feature at all, or one whose only "shape" is unrenderable (Antarctica's ring circles the pole).
   useEffect(() => {
     if (!geoData) return;
-    const feature = geoData.features.find(f => getISO(f as GeoFeature) === country.cca2);
+    const feature = findFeatureByISO(geoData.features as GeoFeature[], country.cca2);
     const bounds = feature && boundsFromLargestPart(feature);
     if (!bounds) { onGuess(country); return; }
     if (!mapRef.current) return;

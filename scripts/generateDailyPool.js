@@ -19,12 +19,51 @@ import { existsSync, readFileSync, writeFileSync } from 'fs';
 const countries = JSON.parse(readFileSync('src/data/countries.json', 'utf8'));
 const geojson = JSON.parse(readFileSync('public/countries.geojson', 'utf8'));
 
+// A real ISO 3166-1 alpha-2 code is always exactly 2 letters — Natural Earth uses '-99' for most
+// disputed territories (falling back to ISO_A2_EH) but Taiwan is 'CN-TW', which needs the same
+// fallback despite not being '-99' (see src/helpers/mapStyles.ts's getISO for the fuller story).
 function isoA2(feature) {
   const iso = feature.properties?.ISO_A2;
-  return !iso || iso === '-99' ? (feature.properties?.ISO_A2_EH ?? '') : iso;
+  return !iso || iso.length !== 2 ? (feature.properties?.ISO_A2_EH ?? '') : iso;
+}
+
+function ringArea(ring) {
+  let sum = 0;
+  for (let i = 0; i < ring.length - 1; i++) {
+    const [x1, y1] = ring[i];
+    const [x2, y2] = ring[i + 1];
+    sum += x1 * y2 - x2 * y1;
+  }
+  return Math.abs(sum / 2);
+}
+
+function largestPartArea(geometry) {
+  const parts = geometry.type === 'Polygon' ? [geometry.coordinates]
+    : geometry.type === 'MultiPolygon' ? geometry.coordinates
+    : [];
+  return parts.reduce((max, part) => Math.max(max, ringArea(part[0])), 0);
 }
 
 const geojsonCca2 = new Set(geojson.features.map(isoA2).filter(Boolean));
+
+// A handful of ISO codes are shared by more than one feature — a country and one of its own small
+// territories that Natural Earth represents as a fully separate feature rather than an extra part
+// of the country's own MultiPolygon (France + a separate "Clipperton I." feature, Kazakhstan +
+// Baikonur, Brazil + Brazilian I., Australia + three Indian/Coral Sea territories — all sharing
+// their country's ISO code). Below, every per-country lookup built from `geojson.features` must
+// use this map instead of iterating features directly: a plain last-write-wins loop previously set
+// France's SUBREGION to Clipperton Island's ("Central America" instead of "Western Europe", since
+// Clipperton sorts after France in the source file) and its boundary-distance samples to
+// Ashmore and Cartier Islands' instead of Australia's mainland coastline — both silently wrong,
+// not just theoretically fragile.
+const primaryFeatureByCca2 = new Map();
+for (const f of geojson.features) {
+  const cca2 = isoA2(f);
+  if (!cca2) continue;
+  const area = largestPartArea(f.geometry);
+  const current = primaryFeatureByCca2.get(cca2);
+  if (!current || area > current.area) primaryFeatureByCca2.set(cca2, { feature: f, area });
+}
 
 const pool = countries
   .filter((c) => c.population > 100_000)
@@ -49,9 +88,7 @@ console.log(`Saved ${pool.length} countries to src/data/dailyPool.json`);
 
 const cca3ToCca2 = new Map();
 const subregionByCca2 = new Map();
-for (const f of geojson.features) {
-  const cca2 = isoA2(f);
-  if (!cca2) continue;
+for (const [cca2, { feature: f }] of primaryFeatureByCca2) {
   for (const key of ['ADM0_A3', 'ISO_A3']) {
     const cca3 = f.properties?.[key];
     if (cca3 && cca3 !== '-99') cca3ToCca2.set(cca3, cca2);
@@ -131,9 +168,8 @@ function sampleBoundaryPoints(geometry) {
 }
 
 const boundaryPointsByCca2 = new Map();
-for (const f of geojson.features) {
-  const cca2 = isoA2(f);
-  if (cca2) boundaryPointsByCca2.set(cca2, sampleBoundaryPoints(f.geometry));
+for (const [cca2, { feature: f }] of primaryFeatureByCca2) {
+  boundaryPointsByCca2.set(cca2, sampleBoundaryPoints(f.geometry));
 }
 
 function nearestBoundaryDistanceKm(cca2A, cca2B) {

@@ -7,6 +7,7 @@ import countriesData from '../data/countries.json';
 import {
   getISO,
   boundsFromLargestPart,
+  findFeatureByISO,
   STYLE_TARGET,
   STYLE_CORRECT_PICK,
   STYLE_INCORRECT,
@@ -76,10 +77,10 @@ export default function PickNeighborsGame({ country, options, correctOptions, is
   const revealBounds = useMemo(() => {
     if (!geoData) return null;
     const relevant = new Set([country.cca2, ...options]);
-    const features = geoData.features.filter((f) => relevant.has(getISO(f as GeoFeature)));
-    if (features.length === 0) return null;
     let bounds: L.LatLngBounds | null = null;
-    for (const feature of features) {
+    for (const code of relevant) {
+      const feature = findFeatureByISO(geoData.features as GeoFeature[], code);
+      if (!feature) continue;
       const partBounds = boundsFromLargestPart(feature);
       if (!partBounds) continue;
       bounds = bounds ? bounds.extend(partBounds) : partBounds;
