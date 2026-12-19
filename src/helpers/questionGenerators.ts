@@ -1,5 +1,6 @@
 import type { Country, EnrichedCountry } from '../types/country';
 import { shuffle } from './countryHelpers';
+import { loadEnrichedByCca2 } from './enrichedCountries';
 
 // ── Types ─────────────────────────────────────────────────────────────────────
 
@@ -10,21 +11,6 @@ export type FactQuestion = {
   correctAnswer: string;  // one of options
   country: EnrichedCountry;
 };
-
-// ── Module-level data ─────────────────────────────────────────────────────────
-
-// countriesEnriched.json (~544KB) is only needed for Trivia, so it's loaded on
-// demand instead of bundled into the main chunk. Cached after the first call.
-let enrichedByCca2Promise: Promise<Map<string, EnrichedCountry>> | null = null;
-
-function loadEnrichedByCca2(): Promise<Map<string, EnrichedCountry>> {
-  if (!enrichedByCca2Promise) {
-    enrichedByCca2Promise = import('../data/countriesEnriched.json').then(
-      mod => new Map((mod.default as unknown as EnrichedCountry[]).map(c => [c.cca2, c]))
-    );
-  }
-  return enrichedByCca2Promise;
-}
 
 // ── Shared distractor helper ──────────────────────────────────────────────────
 
