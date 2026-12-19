@@ -8,14 +8,7 @@ import { buildRow, cluesFor, formatArea, formatPop, getHemisphere, tileColor, ty
 import { ROUND1_MAX_GUESSES } from '../helpers/dailyChallenge';
 import SearchInput from './SearchInput';
 import ProgressHeader from './ProgressHeader';
-import { boundsFromLargestPart } from '../helpers/mapStyles';
-
-type GeoFeature = GeoJSON.Feature<GeoJSON.Geometry, { ISO_A2: string; ISO_A2_EH: string }>;
-
-function getISO(f: GeoFeature) {
-  const iso = f.properties?.ISO_A2;
-  return !iso || iso === '-99' ? (f.properties?.ISO_A2_EH ?? '') : iso;
-}
+import { boundsFromLargestPart, getISO, type GeoFeature } from '../helpers/mapStyles';
 
 function Arrow({ dir }: { dir: Dir }) {
   if (dir === 'match') return null;

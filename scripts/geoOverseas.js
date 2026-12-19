@@ -47,7 +47,7 @@ function ringCentroid(ring) {
 
 function isoA2(feature) {
   const iso = feature.properties?.ISO_A2;
-  return !iso || iso === '-99' ? (feature.properties?.ISO_A2_EH ?? '') : iso;
+  return !iso || iso.length !== 2 ? (feature.properties?.ISO_A2_EH ?? '') : iso;
 }
 
 // Drops every part of an excepted country's MultiPolygon that sits more than FAR_THRESHOLD_KM

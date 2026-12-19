@@ -93,6 +93,17 @@ export default function MapGame({ country, currentRound, totalRounds, onGuess, o
     fetch(`${import.meta.env.BASE_URL}countries.geojson`).then(r => r.json()).then(setGeoData);
   }, []);
 
+  // A handful of countries (mostly overseas departments/territories bundled into another
+  // country's geojson feature with no ISO code of their own, e.g. Mayotte/Réunion into France's)
+  // have no feature anywhere on the map to click — without this, the round would be unwinnable by
+  // clicking and the only way out is Give Up. Auto-resolve it as correct instead (not penalised),
+  // same as SilhouetteGame already does for the same situation.
+  useEffect(() => {
+    if (!geoData) return;
+    const hasFeature = geoData.features.some(f => getISO(f as GeoFeature) === country.cca2);
+    if (!hasFeature) onGuess(country);
+  }, [geoData, country.cca2]); // eslint-disable-line react-hooks/exhaustive-deps
+
   // Reset per round
   useEffect(() => {
     guessedRef.current = null;

@@ -7,20 +7,39 @@ import L, { type PathOptions } from 'leaflet';
 
 export type GeoFeature = GeoJSON.Feature<GeoJSON.Geometry, { ISO_A2: string; ISO_A2_EH: string; NAME: string }>;
 
+// A real ISO 3166-1 alpha-2 code is always exactly 2 letters. Natural Earth sets ISO_A2 to '-99'
+// for most disputed/unrecognized territories, falling back to ISO_A2_EH ("either") for the
+// conventional code — but Taiwan is the one exception that isn't '-99': its ISO_A2 is the literal
+// string 'CN-TW', which still needs the same ISO_A2_EH fallback ('TW') to match the app's country
+// data, so the check is "looks like a valid code" rather than an exact '-99' match.
 export function getISO(feature: GeoFeature): string {
   const iso = feature.properties?.ISO_A2;
-  return !iso || iso === '-99' ? (feature.properties?.ISO_A2_EH ?? '') : iso;
+  return !iso || iso.length !== 2 ? (feature.properties?.ISO_A2_EH ?? '') : iso;
 }
 
-// Picks the ring with the most points as a cheap proxy for "the mainland" — exact area would be
-// more precise, but point count is enough to separate a country's main landmass from a sliver of
-// an overseas territory, which is all this is used for (see boundsFromLargestPart below).
+function ringArea(ring: GeoJSON.Position[]): number {
+  let sum = 0;
+  for (let i = 0; i < ring.length - 1; i++) {
+    const [x1, y1] = ring[i];
+    const [x2, y2] = ring[i + 1];
+    sum += x1 * y2 - x2 * y1;
+  }
+  return Math.abs(sum / 2);
+}
+
+// Picks the ring with the largest area as a proxy for "the mainland". An earlier version used
+// vertex count instead (cheaper, and usually agrees with area since bigger landmasses tend to have
+// more coastline detail) — but for small multi-island nations spread over a wide area (Pitcairn,
+// Fiji, Solomon Islands, Marshall Islands...) point count and area can pick different islands
+// entirely. Pitcairn was the clearest case: its most-detailed ring (11 points) was actually its
+// smallest island by a factor of ~270x, and rendered as an unrecognizable sliver — area always
+// picks the island a player would actually recognize as "the" island.
 function largestPolygonPart(geometry: GeoJSON.Geometry): GeoJSON.Polygon['coordinates'] | null {
   const parts = geometry.type === 'Polygon' ? [geometry.coordinates]
     : geometry.type === 'MultiPolygon' ? geometry.coordinates
     : [];
   if (parts.length === 0) return null;
-  return parts.reduce((best, part) => (part[0].length > best[0].length ? part : best));
+  return parts.reduce((best, part) => (ringArea(part[0]) > ringArea(best[0]) ? part : best));
 }
 
 // A handful of countries (Norway+Svalbard+Bouvet Island, Chile+Easter Island, USA+Alaska/Hawaii,

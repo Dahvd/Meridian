@@ -3,14 +3,7 @@ import { MapContainer, GeoJSON, TileLayer, useMap } from 'react-leaflet';
 import L from 'leaflet';
 import 'leaflet/dist/leaflet.css';
 import type { Country } from '../types/country';
-import { boundsFromLargestPart } from '../helpers/mapStyles';
-
-type GeoFeature = GeoJSON.Feature<GeoJSON.Geometry, { ISO_A2: string; ISO_A2_EH: string }>;
-
-function getISO(f: GeoFeature) {
-  const iso = f.properties?.ISO_A2;
-  return (!iso || iso === '-99') ? (f.properties?.ISO_A2_EH ?? '') : iso;
-}
+import { boundsFromLargestPart, getISO, type GeoFeature } from '../helpers/mapStyles';
 
 const STYLE_DEFAULT: L.PathOptions = {
   fillColor: '#000', fillOpacity: 0, color: '#9e8060', weight: 0.5,
