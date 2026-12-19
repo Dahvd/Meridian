@@ -17,6 +17,7 @@ import ClosestPopulationGame from './ClosestPopulationGame';
 import type { MysteryCountryResult } from './MysteryCountryGame';
 import type { NeighborRoundData, PickNeighborsResult } from './PickNeighborsGame';
 import type { PopulationRoundData, PopulationResult } from './ClosestPopulationGame';
+import BackHomeButton from './BackHomeButton';
 
 // Leaflet is a sizeable dependency — only load it once round 1 (or round 3) is actually reached.
 const MysteryCountryGame = lazy(() => import('./MysteryCountryGame'));
@@ -201,7 +202,7 @@ export default function DailyChallenge({
   if (phase === 'intro') {
     return (
       <div className="card">
-        <button className="back-home-btn" onClick={onClose}>⌂</button>
+        <BackHomeButton onClick={onClose} />
         <h1 className="home-title">Meridian Daily — {formatDailyDate(dateStr)}</h1>
         <p className="home-subtitle">4 quick rounds about one mystery country.</p>
         <button className="start-btn" onClick={start}>Start</button>
@@ -222,7 +223,7 @@ export default function DailyChallenge({
 
   return (
     <div className="game-container">
-      <button className="back-home-btn" onClick={onClose}>⌂</button>
+      <BackHomeButton onClick={onClose} />
       {roundIndex === 0 ? (
         <Suspense fallback={<GameLoading />}>
           <MysteryCountryGame

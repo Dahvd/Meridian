@@ -13,6 +13,7 @@ import Results from './components/Results';
 import FeedbackWidget from './components/FeedbackWidget';
 import DailyChallenge from './components/DailyChallenge';
 import { MapGame, SilhouetteGame } from './components/lazyGames';
+import BackHomeButton from './components/BackHomeButton';
 
 function GameLoading() {
   return (
@@ -52,20 +53,13 @@ export default function App() {
     giveUp,
   } = useGameLogic(countries);
 
-  if (dailyOpen) {
-    return (
-      <div className="app">
-        <DailyChallenge {...daily} onClose={() => setDailyOpen(false)} />
-      </div>
-    );
-  }
-
   return (
     <div className="app">
-      {gameState === 'home' && (
+      {dailyOpen && <DailyChallenge {...daily} onClose={() => setDailyOpen(false)} />}
+
+      {!dailyOpen && gameState === 'home' && (
         <HomeScreen
           onStart={startGame}
-          onFeedback={() => setFeedbackOpen(true)}
           onOpenDaily={() => setDailyOpen(true)}
           startError={startError}
           dailyPhase={daily.phase}
@@ -75,9 +69,9 @@ export default function App() {
         />
       )}
 
-      {gameState === 'playing' && currentCountry && (
+      {!dailyOpen && gameState === 'playing' && currentCountry && (
         <div className="game-container">
-          <button className="back-home-btn" onClick={goHome}>⌂</button>
+          <BackHomeButton onClick={goHome} />
           {gameType === 'flag' && options.length > 0 && (
             <FlagCard
               key={currentRound}
@@ -177,7 +171,7 @@ export default function App() {
         </div>
       )}
 
-      {gameState === 'results' && (
+      {!dailyOpen && gameState === 'results' && (
         <Results
           guesses={guesses}
           totalRounds={totalRounds}
