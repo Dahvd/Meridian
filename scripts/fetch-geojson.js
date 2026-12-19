@@ -1,8 +1,10 @@
 // Run with: node scripts/fetch-geojson.js
-// Downloads Natural Earth's ne_50m_admin_0_countries dataset, strips every feature's
-// properties down to only what the app reads, trims a couple of countries' bundled overseas
-// territories (see geoOverseas.js), simplifies the geometry to keep the file small, and saves it
-// as public/countries.geojson. Re-run to refresh map data (Natural Earth releases rarely change).
+// Downloads Natural Earth's ne_10m_admin_0_countries dataset (the 10m resolution, not the
+// coarser 50m one — the extra source detail is what keeps coastlines from looking "rounded off"
+// after simplification), strips every feature's properties down to only what the app reads, trims
+// a couple of countries' bundled overseas territories (see geoOverseas.js), simplifies the
+// geometry to keep the file size reasonable, and saves it as public/countries.geojson. Re-run to
+// refresh map data (Natural Earth releases rarely change).
 //
 // Simplification is split by feature complexity rather than applied as one flat percentage:
 // a single global percentage (mapshaper's visvalingam ranks points by effective area across the
@@ -19,13 +21,16 @@ import mapshaper from 'mapshaper';
 import { trimOverseasTerritories } from './geoOverseas.js';
 
 const SOURCE_URL =
-  'https://raw.githubusercontent.com/nvkelso/natural-earth-vector/master/geojson/ne_50m_admin_0_countries.geojson';
+  'https://raw.githubusercontent.com/nvkelso/natural-earth-vector/master/geojson/ne_10m_admin_0_countries.geojson';
 
 // Only properties actually read by the app: ISO_A2/ISO_A2_EH/NAME by MapGame, SilhouetteGame,
 // and CountryMiniMap; ADM0_A3/ISO_A3/SUBREGION by the daily challenge's border/region resolution.
 const KEPT_FIELDS = 'ISO_A2,ISO_A2_EH,NAME,ADM0_A3,ISO_A3,SUBREGION';
 const VERTEX_SPLIT = 150;
-const LARGE_SHAPE_SIMPLIFY_PCT = 40;
+// 15% keeps a visibly sharper coastline than the old 50m-source/40% pipeline produced (confirmed
+// by rendering Italy/Croatia/Denmark/Korea/etc. side by side), without the file size ballooning
+// much further — past ~15-20% the visual gain over more aggressive simplification flattens out.
+const LARGE_SHAPE_SIMPLIFY_PCT = 15;
 
 function countVertices(geom) {
   if (!geom) return 0;
@@ -44,7 +49,7 @@ function runMapshaper(commands, input) {
   });
 }
 
-console.log('Fetching Natural Earth 50m country boundaries...');
+console.log('Fetching Natural Earth 10m country boundaries...');
 const res = await fetch(SOURCE_URL);
 if (!res.ok) throw new Error(`Fetch error: ${res.status}`);
 const raw = JSON.parse(await res.text());
