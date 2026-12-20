@@ -3,11 +3,60 @@
   <head>
     <meta charset="UTF-8" />
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
     <title>Meridian</title>
+    <style>
+      /* Duplicated from src/index.css's .globe-spinner-* rules: this runs before that stylesheet's
+         JS import has executed, so it can't rely on it — it's the boot-time placeholder shown
+         inside #root until React's first render replaces these children, right after the main
+         bundle (not just this inline style) finishes loading. */
+      html, body { margin: 0; background: #f2ebe0; }
+      .boot-loader {
+        min-height: 100vh;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+      }
+      .boot-loader .globe-spinner-ring,
+      .boot-loader .globe-spinner-lat,
+      .boot-loader .globe-spinner-merid {
+        fill: none;
+        stroke-width: 1.5;
+      }
+      .boot-loader .globe-spinner-ring { stroke: #e0d0b8; }
+      .boot-loader .globe-spinner-lat { stroke: #c9ae8c; }
+      .boot-loader .globe-spinner-merid {
+        stroke: #b45309;
+        animation: globe-spin 2.4s linear infinite;
+      }
+      .boot-loader .globe-spinner-merid-2 { animation-delay: -0.8s; }
+      .boot-loader .globe-spinner-merid-3 { animation-delay: -1.6s; }
+      @keyframes globe-spin {
+        0%   { rx: 22; opacity: 0.9; }
+        25%  { rx: 0;  opacity: 0.3; }
+        50%  { rx: 22; opacity: 0.9; }
+        75%  { rx: 0;  opacity: 0.3; }
+        100% { rx: 22; opacity: 0.9; }
+      }
+      @media (prefers-reduced-motion: reduce) {
+        .boot-loader .globe-spinner-merid { animation: none; rx: 10; opacity: 0.6; }
+      }
+    </style>
   </head>
   <body>
-    <div id="root"></div>
+    <div id="root">
+      <div class="boot-loader">
+        <svg width="56" height="56" viewBox="0 0 48 48" role="status" aria-label="Loading">
+          <circle class="globe-spinner-ring" cx="24" cy="24" r="22" />
+          <ellipse class="globe-spinner-lat" cx="24" cy="14.5" rx="18.3" ry="4.2" />
+          <ellipse class="globe-spinner-lat" cx="24" cy="24" rx="22" ry="5.8" />
+          <ellipse class="globe-spinner-lat" cx="24" cy="33.5" rx="18.3" ry="4.2" />
+          <ellipse class="globe-spinner-merid globe-spinner-merid-1" cx="24" cy="24" rx="22" ry="22" />
+          <ellipse class="globe-spinner-merid globe-spinner-merid-2" cx="24" cy="24" rx="22" ry="22" />
+          <ellipse class="globe-spinner-merid globe-spinner-merid-3" cx="24" cy="24" rx="22" ry="22" />
+        </svg>
+      </div>
+    </div>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>

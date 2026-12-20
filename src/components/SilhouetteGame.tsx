@@ -7,13 +7,9 @@ import type { Difficulty } from '../hooks/useGameLogic';
 import { useNextStep } from '../hooks/useNextStep';
 import SearchInput from './SearchInput';
 import NextControls from './NextControls';
-
-type GeoFeature = GeoJSON.Feature<GeoJSON.Geometry, { ISO_A2: string; ISO_A2_EH: string }>;
-
-function getISO(f: GeoFeature) {
-  const iso = f.properties?.ISO_A2;
-  return (!iso || iso === '-99') ? (f.properties?.ISO_A2_EH ?? '') : iso;
-}
+import ProgressHeader from './ProgressHeader';
+import { boundsFromLargestPart, findFeatureByISO, getISO, type GeoFeature } from '../helpers/mapStyles';
+import GlobeSpinner from './GlobeSpinner';
 
 interface Props {
   country: Country;
@@ -43,14 +39,15 @@ export default function SilhouetteGame({ country, options, currentRound, totalRo
     fetch(`${import.meta.env.BASE_URL}countries.geojson`).then(r => r.json()).then(setGeoData);
   }, []);
 
-  // Auto-skip countries with no GeoJSON feature (not penalised)
+  // Auto-skip countries with no usable GeoJSON shape to frame a view on (not penalised) — either no
+  // feature at all, or one whose only "shape" is unrenderable (Antarctica's ring circles the pole).
   useEffect(() => {
     if (!geoData) return;
-    const hasFeature = geoData.features.some(f => getISO(f as GeoFeature) === country.cca2);
-    if (!hasFeature) { onGuess(country); return; }
+    const feature = findFeatureByISO(geoData.features as GeoFeature[], country.cca2);
+    const bounds = feature && boundsFromLargestPart(feature);
+    if (!bounds) { onGuess(country); return; }
     if (!mapRef.current) return;
-    const layer = L.geoJSON(geoData.features.find(f => getISO(f as GeoFeature) === country.cca2) as GeoJSON.GeoJsonObject);
-    mapRef.current.fitBounds(layer.getBounds().pad(0.3));
+    mapRef.current.fitBounds(bounds.pad(0.3));
   }, [geoData, country.cca2]); // eslint-disable-line react-hooks/exhaustive-deps
 
   function handlePick(opt: Country, hintUsed?: boolean) {
@@ -84,13 +81,11 @@ export default function SilhouetteGame({ country, options, currentRound, totalRo
 
   return (
     <div className="card map-card">
-      <div className="progress-header">
-        <span className="round-label">Round {currentRound + 1} of {totalRounds}</span>
-        <button className="give-up-btn" onClick={onGiveUp}>Give up</button>
-      </div>
-      <div className="progress-bar-track">
-        <div className="progress-bar-fill" style={{ width: `${progress}%` }} />
-      </div>
+      <ProgressHeader
+        label={`Round ${currentRound + 1} of ${totalRounds}`}
+        progress={progress}
+        rightSlot={<button className="give-up-btn" onClick={onGiveUp}>Give up</button>}
+      />
       <p className="map-question">Which country is this?</p>
 
       <div className="map-wrap" style={{ marginBottom: 20 }}>
@@ -113,6 +108,11 @@ export default function SilhouetteGame({ country, options, currentRound, totalRo
             />
           )}
         </MapContainer>
+        {!geoData && (
+          <div className="map-loading-overlay">
+            <GlobeSpinner />
+          </div>
+        )}
       </div>
 
       {showSearch && (

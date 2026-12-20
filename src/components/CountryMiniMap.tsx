@@ -3,13 +3,8 @@ import { MapContainer, GeoJSON, TileLayer, useMap } from 'react-leaflet';
 import L from 'leaflet';
 import 'leaflet/dist/leaflet.css';
 import type { Country } from '../types/country';
-
-type GeoFeature = GeoJSON.Feature<GeoJSON.Geometry, { ISO_A2: string; ISO_A2_EH: string }>;
-
-function getISO(f: GeoFeature) {
-  const iso = f.properties?.ISO_A2;
-  return (!iso || iso === '-99') ? (f.properties?.ISO_A2_EH ?? '') : iso;
-}
+import { boundsFromLargestPart, findFeatureByISO, getISO, type GeoFeature } from '../helpers/mapStyles';
+import GlobeSpinner from './GlobeSpinner';
 
 const STYLE_DEFAULT: L.PathOptions = {
   fillColor: '#000', fillOpacity: 0, color: '#9e8060', weight: 0.5,
@@ -54,9 +49,10 @@ function MapInner({ country, geoData, onExpand }: { country: Country; geoData: G
 
   useEffect(() => {
     if (!geoData || !mapRef.current) return;
-    const feature = geoData.features.find(f => getISO(f as GeoFeature) === country.cca2);
+    const feature = findFeatureByISO(geoData.features as GeoFeature[], country.cca2);
     if (!feature) return;
-    const bounds = L.geoJSON(feature as GeoJSON.GeoJsonObject).getBounds();
+    const bounds = boundsFromLargestPart(feature);
+    if (!bounds) return;
     const size = Math.max(
       bounds.getNorthEast().lat - bounds.getSouthWest().lat,
       bounds.getNorthEast().lng - bounds.getSouthWest().lng,
@@ -65,32 +61,39 @@ function MapInner({ country, geoData, onExpand }: { country: Country; geoData: G
   }, [geoData, country.cca2]);
 
   return (
-    <MapContainer
-      ref={mapRef}
-      center={country.latlng ?? [20, 10]}
-      zoom={3}
-      zoomControl={true}
-      scrollWheelZoom={true}
-      dragging={true}
-      doubleClickZoom={true}
-      maxBounds={[[-90, -180], [90, 180]]}
-      maxBoundsViscosity={1.0}
-      attributionControl={true}
-      style={{ height: '100%', width: '100%' }}
-    >
-      <TileLayer
-        url="https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png"
-        attribution='&copy; <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a> &copy; <a href="https://carto.com/attributions" target="_blank" rel="noopener">CARTO</a>'
-      />
-      {geoData && (
-        <GeoJSON
-          key={country.cca2}
-          data={geoData}
-          style={f => getISO(f as GeoFeature) === country.cca2 ? STYLE_HIGHLIGHT : STYLE_DEFAULT}
+    <>
+      <MapContainer
+        ref={mapRef}
+        center={country.latlng ?? [20, 10]}
+        zoom={3}
+        zoomControl={true}
+        scrollWheelZoom={true}
+        dragging={true}
+        doubleClickZoom={true}
+        maxBounds={[[-90, -180], [90, 180]]}
+        maxBoundsViscosity={1.0}
+        attributionControl={true}
+        style={{ height: '100%', width: '100%' }}
+      >
+        <TileLayer
+          url="https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png"
+          attribution='&copy; <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a> &copy; <a href="https://carto.com/attributions" target="_blank" rel="noopener">CARTO</a>'
         />
+        {geoData && (
+          <GeoJSON
+            key={country.cca2}
+            data={geoData}
+            style={f => getISO(f as GeoFeature) === country.cca2 ? STYLE_HIGHLIGHT : STYLE_DEFAULT}
+          />
+        )}
+        {onExpand && <ExpandControl onExpand={onExpand} />}
+      </MapContainer>
+      {!geoData && (
+        <div className="map-loading-overlay">
+          <GlobeSpinner />
+        </div>
       )}
-      {onExpand && <ExpandControl onExpand={onExpand} />}
-    </MapContainer>
+    </>
   );
 }
 

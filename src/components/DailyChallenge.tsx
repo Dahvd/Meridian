@@ -7,7 +7,6 @@ import {
   seedFor,
   seededShuffle,
   pickSeededCount,
-  haversineDistance,
   formatDailyDate,
 } from '../helpers/dailyChallenge';
 import { shuffle } from '../helpers/countryHelpers';
@@ -17,6 +16,8 @@ import ClosestPopulationGame from './ClosestPopulationGame';
 import type { MysteryCountryResult } from './MysteryCountryGame';
 import type { NeighborRoundData, PickNeighborsResult } from './PickNeighborsGame';
 import type { PopulationRoundData, PopulationResult } from './ClosestPopulationGame';
+import BackHomeButton from './BackHomeButton';
+import GlobeSpinner from './GlobeSpinner';
 
 // Leaflet is a sizeable dependency — only load it once round 1 (or round 3) is actually reached.
 const MysteryCountryGame = lazy(() => import('./MysteryCountryGame'));
@@ -25,14 +26,21 @@ const PickNeighborsGame = lazy(() => import('./PickNeighborsGame'));
 function GameLoading() {
   return (
     <div className="status-screen">
-      <div className="spinner" />
+      <GlobeSpinner />
     </div>
   );
 }
 
 const ALL_COUNTRIES = countriesData as unknown as Country[];
 const BY_CCA2 = new Map(ALL_COUNTRIES.map((c) => [c.cca2, c]));
-const META = dailyPoolMeta as { subregionByCca2: Record<string, string>; neighborsByCca2: Record<string, string[]> };
+const META = dailyPoolMeta as unknown as {
+  subregionByCca2: Record<string, string>;
+  neighborsByCca2: Record<string, string[]>;
+  // Real nearest border-to-border distance (km), not centroid distance — see generateDailyPool.js
+  // for why that distinction matters (e.g. Bahrain vs. Saudi Arabia). One entry per unordered pool
+  // country pair, keyed "AA|BB" with the two codes alphabetical — see borderDistanceKm below.
+  borderDistanceByPair: Record<string, number>;
+};
 
 // Round 2 distractors, hardest first: land neighbors, then same subregion, then same region,
 // then everyone else — the set of 8 is seeded so every player gets the same 9 flags; which cell
@@ -63,28 +71,38 @@ function buildFlagGrid(cca2: string, puzzleNo: number): string[] {
   return shuffle([cca2, ...ordered.slice(0, 8)]);
 }
 
-// Countries whose outline is on the map (same geojson-resolvable set generateDailyPool.js used to
-// build subregionByCca2/neighborsByCca2) — round 3's options are drawn only from these, so the
-// reveal map can always show every one of them.
-const MAP_RESOLVABLE_CODES = Object.keys(dailyPoolMeta.subregionByCca2 as Record<string, string>);
+// Round 3's distractor/correct-pick candidates are drawn from every mappable place (not just the
+// 195 daily-pool countries) — a dependent territory like Greenland is genuinely the nearest
+// landmass to Iceland (294km vs. Norway's 975km), and excluding it just because it's not a
+// sovereign country our pool otherwise treats as a nation would make "nearest country" dishonest.
+// Every code here still has a countries.json entry (for its display name) and a geojson shape (so
+// the reveal map can render it) — see generateDailyPool.js.
+const ROUND3_CANDIDATE_CODES = Object.keys(dailyPoolMeta.subregionByCca2 as Record<string, string>);
+
+// Real border-to-border distance (km) between two pool countries, from the precomputed table —
+// see generateDailyPool.js. Symmetric, keyed by the two codes alphabetical.
+function borderDistanceKm(a: string, b: string): number {
+  if (a === b) return 0;
+  const key = a < b ? `${a}|${b}` : `${b}|${a}`;
+  return META.borderDistanceByPair[key] ?? Infinity;
+}
 
 function closestBy(country: Country, candidates: string[], limit: number): string[] {
   return candidates
-    .map((c) => {
-      const other = BY_CCA2.get(c);
-      const d = country.latlng && other?.latlng ? haversineDistance(country.latlng, other.latlng) : Infinity;
-      return { c, d };
-    })
+    .map((c) => ({ c, d: borderDistanceKm(country.cca2, c) }))
     .sort((a, b) => a.d - b.d)
     .slice(0, limit)
     .map((x) => x.c);
 }
 
 // Round 3: 6 options total. Non-island countries show 1-min(4,neighbors) real land neighbors
-// (seeded count) plus tricky same-subregion non-bordering distractors, preferring the closest.
-// Islands (no usable land neighbors) fall back to a same-region question instead, with nearby
-// other-region countries as distractors. Every option is drawn from MAP_RESOLVABLE_CODES so the
-// reveal map can always render it.
+// (seeded count) plus tricky same-subregion non-bordering distractors, preferring the closest by
+// real border distance. Islands (no usable land neighbors) fall back to a "which are nearest"
+// question instead — correct = its actual globally nearest places by real border distance (not
+// restricted to its own region: a dependent territory in a "different" region, like Greenland for
+// Iceland, can genuinely be the closest thing there is) — with other-region places as distractors,
+// same metric. Every option is drawn from ROUND3_CANDIDATE_CODES so the reveal map can always
+// render it.
 function buildNeighborRound(cca2: string, puzzleNo: number): NeighborRoundData {
   const country = BY_CCA2.get(cca2)!;
   const neighbors = META.neighborsByCca2[cca2] ?? [];
@@ -96,19 +114,19 @@ function buildNeighborRound(cca2: string, puzzleNo: number): NeighborRoundData {
     const correctOptions = seededShuffle(neighbors, seedFor(puzzleNo, 'round3-pick')).slice(0, correctCount);
 
     const subregion = META.subregionByCca2[cca2];
-    const sameSubregion = MAP_RESOLVABLE_CODES.filter(
+    const sameSubregion = ROUND3_CANDIDATE_CODES.filter(
       (c) => c !== cca2 && !neighborSet.has(c) && META.subregionByCca2[c] === subregion,
     );
     const distractorCount = 6 - correctCount;
     let distractors = closestBy(country, sameSubregion, distractorCount);
     if (distractors.length < distractorCount) {
-      const sameRegion = MAP_RESOLVABLE_CODES.filter(
+      const sameRegion = ROUND3_CANDIDATE_CODES.filter(
         (c) => c !== cca2 && !neighborSet.has(c) && !distractors.includes(c) && BY_CCA2.get(c)?.region === country.region,
       );
       distractors = [...distractors, ...closestBy(country, sameRegion, distractorCount - distractors.length)];
     }
     if (distractors.length < distractorCount) {
-      const anywhere = MAP_RESOLVABLE_CODES.filter((c) => c !== cca2 && !neighborSet.has(c) && !distractors.includes(c));
+      const anywhere = ROUND3_CANDIDATE_CODES.filter((c) => c !== cca2 && !neighborSet.has(c) && !distractors.includes(c));
       distractors = [...distractors, ...closestBy(country, anywhere, distractorCount - distractors.length)];
     }
 
@@ -116,15 +134,16 @@ function buildNeighborRound(cca2: string, puzzleNo: number): NeighborRoundData {
     return { options, correctOptions, isIslandFallback: false };
   }
 
-  // Island fallback: correct = its actual nearest same-region countries (not a random pick from
-  // a nearby pool — a player who knows the map will notice closer islands that got skipped over).
-  // Distractors = nearby other-region countries.
-  const sameRegion = MAP_RESOLVABLE_CODES.filter((c) => c !== cca2 && BY_CCA2.get(c)?.region === country.region);
-  const maxCorrect = Math.min(4, Math.max(1, sameRegion.length));
+  const candidates = ROUND3_CANDIDATE_CODES.filter((c) => c !== cca2);
+  const maxCorrect = Math.min(4, candidates.length);
   const correctCount = Math.min(maxCorrect, pickSeededCount(puzzleNo, 'round3-island-count', 1, maxCorrect));
-  const correctOptions = closestBy(country, sameRegion, correctCount);
+  const correctOptions = closestBy(country, candidates, correctCount);
 
-  const otherRegion = MAP_RESOLVABLE_CODES.filter((c) => c !== cca2 && BY_CCA2.get(c)?.region !== country.region);
+  // Distractors still prefer a different region than the target — not because correctness is
+  // region-bound anymore, but because "clearly elsewhere" makes for a more obviously-wrong decoy
+  // than "the 5th-nearest place, arguably almost as close as the real answers".
+  const correctSet = new Set(correctOptions);
+  const otherRegion = candidates.filter((c) => !correctSet.has(c) && BY_CCA2.get(c)?.region !== country.region);
   const distractorCount = 6 - correctOptions.length;
   const distractors = closestBy(country, otherRegion, distractorCount);
 
@@ -187,7 +206,7 @@ export default function DailyChallenge({
   if (phase === 'intro') {
     return (
       <div className="card">
-        <button className="back-home-btn" onClick={onClose}>⌂</button>
+        <BackHomeButton onClick={onClose} />
         <h1 className="home-title">Meridian Daily — {formatDailyDate(dateStr)}</h1>
         <p className="home-subtitle">4 quick rounds about one mystery country.</p>
         <button className="start-btn" onClick={start}>Start</button>
@@ -208,7 +227,7 @@ export default function DailyChallenge({
 
   return (
     <div className="game-container">
-      <button className="back-home-btn" onClick={onClose}>⌂</button>
+      <BackHomeButton onClick={onClose} />
       {roundIndex === 0 ? (
         <Suspense fallback={<GameLoading />}>
           <MysteryCountryGame

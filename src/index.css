@@ -79,17 +79,42 @@ body {
 .status-screen.error { color: var(--incorrect); }
 .error-detail { font-size: 0.85rem; color: var(--text-muted); }
 
-/* Spinner */
-@keyframes spin {
-  to { transform: rotate(360deg); }
+/* Globe spinner */
+.globe-spinner-ring,
+.globe-spinner-lat,
+.globe-spinner-merid {
+  fill: none;
+  stroke-width: 1.5;
 }
-.spinner {
-  width: 36px;
-  height: 36px;
-  border: 3px solid var(--border-light);
-  border-top-color: var(--accent);
-  border-radius: 50%;
-  animation: spin 0.8s linear infinite;
+.globe-spinner-ring { stroke: var(--border-light); }
+.globe-spinner-lat { stroke: var(--border); }
+.globe-spinner-merid {
+  stroke: var(--accent);
+  animation: globe-spin 2.4s linear infinite;
+}
+.globe-spinner-merid-2 { animation-delay: -0.8s; }
+.globe-spinner-merid-3 { animation-delay: -1.6s; }
+
+@keyframes globe-spin {
+  0%   { rx: 22; opacity: 0.9; }
+  25%  { rx: 0;  opacity: 0.3; }
+  50%  { rx: 22; opacity: 0.9; }
+  75%  { rx: 0;  opacity: 0.3; }
+  100% { rx: 22; opacity: 0.9; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .globe-spinner-merid { animation: none; rx: 10; opacity: 0.6; }
+}
+
+.map-loading-overlay {
+  position: absolute;
+  inset: 0;
+  z-index: 10;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--surface);
 }
 
 /* Card */
@@ -516,6 +541,7 @@ body {
   font-size: 1.15rem;
 }
 .map-wrap {
+  position: relative;
   height: 400px;
   border-radius: 12px;
   overflow: hidden;
@@ -537,6 +563,11 @@ body {
   box-shadow: 0 2px 8px rgba(0,0,0,0.12) !important;
 }
 .map-tooltip::before { display: none !important; }
+/* Leaflet 1.9 gives vector layers a focus outline for keyboard accessibility; our map
+   paths have no click behavior, so clicking one just shows a stray box — suppress it. */
+.leaflet-interactive:focus {
+  outline: none;
+}
 @media (max-width: 480px) {
   .map-wrap { height: 280px; }
   .map-card { max-width: 100%; }
@@ -1630,8 +1661,8 @@ body {
 /* Feedback widget */
 .feedback-bubble {
   position: fixed;
-  bottom: 20px;
-  right: 20px;
+  bottom: calc(20px + env(safe-area-inset-bottom, 0px));
+  right: calc(20px + env(safe-area-inset-right, 0px));
   width: 48px;
   height: 48px;
   border-radius: 50%;
@@ -1650,27 +1681,10 @@ body {
 .feedback-bubble:hover { background: var(--accent-hover); transform: scale(1.05); }
 .feedback-bubble:active { transform: scale(0.95); }
 
-.home-feedback-nudge {
-  margin-top: 24px;
-  width: 100%;
-  background: none;
-  border: 1px dashed var(--border);
-  border-radius: 10px;
-  padding: 10px;
-  color: var(--text-muted);
-  font-size: 0.82rem;
-  cursor: pointer;
-  transition: border-color 0.15s, color 0.15s;
-}
-.home-feedback-nudge:hover {
-  border-color: var(--accent);
-  color: var(--accent);
-}
-
 .feedback-panel {
   position: fixed;
-  bottom: 78px;
-  right: 20px;
+  bottom: calc(78px + env(safe-area-inset-bottom, 0px));
+  right: calc(20px + env(safe-area-inset-right, 0px));
   width: 300px;
   background: var(--surface);
   border: 1px solid var(--border);

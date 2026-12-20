@@ -7,13 +7,9 @@ import { getFlagUrl } from '../helpers/countryHelpers';
 import { buildRow, cluesFor, formatArea, formatPop, getHemisphere, tileColor, type Dir, type GuessRow } from '../helpers/countryCompare';
 import { ROUND1_MAX_GUESSES } from '../helpers/dailyChallenge';
 import SearchInput from './SearchInput';
-
-type GeoFeature = GeoJSON.Feature<GeoJSON.Geometry, { ISO_A2: string; ISO_A2_EH: string }>;
-
-function getISO(f: GeoFeature) {
-  const iso = f.properties?.ISO_A2;
-  return !iso || iso === '-99' ? (f.properties?.ISO_A2_EH ?? '') : iso;
-}
+import ProgressHeader from './ProgressHeader';
+import { boundsFromLargestPart, findFeatureByISO, getISO, type GeoFeature } from '../helpers/mapStyles';
+import GlobeSpinner from './GlobeSpinner';
 
 function Arrow({ dir }: { dir: Dir }) {
   if (dir === 'match') return null;
@@ -120,10 +116,10 @@ export default function MysteryCountryGame({ country, currentRound, totalRounds,
 
   useEffect(() => {
     if (!geoData || !mapRef.current) return;
-    const feature = geoData.features.find((f) => getISO(f as GeoFeature) === country.cca2);
+    const feature = findFeatureByISO(geoData.features as GeoFeature[], country.cca2);
     if (!feature) return;
-    const layer = L.geoJSON(feature as GeoJSON.GeoJsonObject);
-    mapRef.current.fitBounds(layer.getBounds().pad(0.3));
+    const bounds = boundsFromLargestPart(feature);
+    if (bounds) mapRef.current.fitBounds(bounds.pad(0.3));
   }, [geoData, country.cca2]);
 
   const done = finalResult !== null;
@@ -153,13 +149,11 @@ export default function MysteryCountryGame({ country, currentRound, totalRounds,
 
   return (
     <div className="card">
-      <div className="progress-header">
-        <span className="round-label">Round {currentRound + 1} of {totalRounds} — Mystery Country</span>
-        {!done && <button className="give-up-btn" onClick={handleDontKnow}>I don't know</button>}
-      </div>
-      <div className="progress-bar-track">
-        <div className="progress-bar-fill" style={{ width: `${progress}%` }} />
-      </div>
+      <ProgressHeader
+        label={`Round ${currentRound + 1} of ${totalRounds} — Mystery Country`}
+        progress={progress}
+        rightSlot={!done && <button className="give-up-btn" onClick={handleDontKnow}>I don't know</button>}
+      />
       {!done && <p className="map-question">Try to guess in {ROUND1_MAX_GUESSES} or less!</p>}
 
       <div className="map-wrap" style={{ marginBottom: 20 }}>
@@ -175,6 +169,11 @@ export default function MysteryCountryGame({ country, currentRound, totalRounds,
         >
           {targetData && <GeoJSON key={country.cca2} data={targetData} style={() => STYLE_SILHOUETTE} />}
         </MapContainer>
+        {!geoData && (
+          <div className="map-loading-overlay">
+            <GlobeSpinner />
+          </div>
+        )}
       </div>
 
       <div className="prog-table">

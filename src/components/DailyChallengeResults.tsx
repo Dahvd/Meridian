@@ -2,6 +2,8 @@ import { useEffect, useState } from 'react';
 import type { Country, EnrichedCountry, FactbookFacts } from '../types/country';
 import { getFlagUrl } from '../helpers/countryHelpers';
 import { buildShareText, seedFor, timeUntilNextLocalMidnight, formatDailyDate, ROUND1_MAX_GUESSES, type DailyRunState, type StreakState, type RoundResult } from '../helpers/dailyChallenge';
+import { loadEnrichedByCca2 } from '../helpers/enrichedCountries';
+import BackHomeButton from './BackHomeButton';
 
 const ROUND_LABELS = ['Mystery Country', 'Flag Grid', 'Pick Its Neighbors', 'Closest Population'];
 const RESULT_EMOJI: Record<RoundResult, string> = { perfect: '🟩', partial: '🟨', miss: '🟥' };
@@ -15,18 +17,6 @@ const FACT_LABELS: Record<keyof FactbookFacts, string> = {
   independenceDate: 'Independence',
   terrain: 'Terrain',
 };
-
-// countriesEnriched.json is only needed here for the "Did you know?" fact — load it on demand
-// rather than bundling it into every screen, same pattern as questionGenerators.ts.
-let enrichedByCca2Promise: Promise<Map<string, EnrichedCountry>> | null = null;
-function loadEnrichedByCca2(): Promise<Map<string, EnrichedCountry>> {
-  if (!enrichedByCca2Promise) {
-    enrichedByCca2Promise = import('../data/countriesEnriched.json').then(
-      (mod) => new Map((mod.default as unknown as EnrichedCountry[]).map((c) => [c.cca2, c])),
-    );
-  }
-  return enrichedByCca2Promise;
-}
 
 function pickFact(country: EnrichedCountry, puzzleNo: number): { label: string; value: string } | null {
   const entries = Object.entries(country.facts ?? {}).filter(([, v]) => !!v) as [keyof FactbookFacts, string][];
@@ -81,7 +71,7 @@ export default function DailyChallengeResults({ run, streak, country, dateStr, o
 
   return (
     <div className="card">
-      <button className="back-home-btn" onClick={onClose}>⌂</button>
+      <BackHomeButton onClick={onClose} />
       <h1 className="home-title">Meridian Daily — {formatDailyDate(dateStr)}</h1>
 
       <div style={{ display: 'flex', alignItems: 'center', gap: 12, margin: '16px 0' }}>

@@ -4,6 +4,7 @@ import countriesData from '../data/countries.json';
 import { getFlagUrl } from '../helpers/countryHelpers';
 import { formatPop } from '../helpers/countryCompare';
 import { scorePopulationPick, type RoundResult } from '../helpers/dailyChallenge';
+import ProgressHeader from './ProgressHeader';
 
 const ALL_COUNTRIES = countriesData as unknown as Country[];
 const BY_CCA2 = new Map(ALL_COUNTRIES.map((c) => [c.cca2, c]));
@@ -47,12 +48,7 @@ export default function ClosestPopulationGame({ country, options, closestCca2, s
 
   return (
     <div className="card">
-      <div className="progress-header">
-        <span className="round-label">Round {currentRound + 1} of {totalRounds} — Closest Population</span>
-      </div>
-      <div className="progress-bar-track">
-        <div className="progress-bar-fill" style={{ width: `${progress}%` }} />
-      </div>
+      <ProgressHeader label={`Round ${currentRound + 1} of ${totalRounds} — Closest Population`} progress={progress} />
       <p className="map-question">
         Which of these has a population closest to <strong>{country.name.common}</strong>'s ({formatPop(country.population)})?
       </p>

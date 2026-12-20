@@ -28,7 +28,6 @@ const GAMES: { id: GameType; label: string; icon: string; desc: string }[] = [
 
 interface Props {
   onStart: (rounds: number, difficulty: Difficulty, gameType: GameType, region?: Region, endless?: boolean, minPop?: number) => void;
-  onFeedback: () => void;
   onOpenDaily: () => void;
   startError?: string | null;
   dailyPhase: DailyPhase;
@@ -39,7 +38,7 @@ interface Props {
 
 type Screen = 'home' | 'config';
 
-export default function HomeScreen({ onStart, onFeedback, onOpenDaily, startError, dailyPhase, dailyDateStr, dailyRun, dailyStreak }: Props) {
+export default function HomeScreen({ onStart, onOpenDaily, startError, dailyPhase, dailyDateStr, dailyRun, dailyStreak }: Props) {
   const [screen, setScreen] = useState<Screen>('home');
   const [selectedGame, setSelectedGame] = useState<GameType>('flag');
   const [rounds, setRounds] = useState(10);
@@ -194,10 +193,6 @@ export default function HomeScreen({ onStart, onFeedback, onOpenDaily, startErro
           </button>
         ))}
       </div>
-
-      <button className="home-feedback-nudge" onClick={onFeedback}>
-        💬 Have feedback or found a bug? Let me know
-      </button>
     </div>
   );
 }

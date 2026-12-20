@@ -4,6 +4,7 @@ import { shuffle, getFlagUrl } from '../helpers/countryHelpers';
 import { useNextStep } from '../hooks/useNextStep';
 import countriesData from '../data/countries.json';
 import NextControls from './NextControls';
+import ProgressHeader from './ProgressHeader';
 
 const FALLBACK = countriesData as unknown as Country[];
 
@@ -60,13 +61,11 @@ export default function FlagGridGame({ country, pool, currentRound, totalRounds,
 
   return (
     <div className="card flag-grid-card">
-      <div className="progress-header">
-        <span className="round-label">Round {currentRound + 1} of {totalRounds}</span>
-        {onGiveUp && <button className="give-up-btn" onClick={onGiveUp}>Give up</button>}
-      </div>
-      <div className="progress-bar-track">
-        <div className="progress-bar-fill" style={{ width: `${progress}%` }} />
-      </div>
+      <ProgressHeader
+        label={`Round ${currentRound + 1} of ${totalRounds}`}
+        progress={progress}
+        rightSlot={onGiveUp && <button className="give-up-btn" onClick={onGiveUp}>Give up</button>}
+      />
       <p className="map-question">
         Find the flag of <strong>{country.name.common}</strong>
       </p>
