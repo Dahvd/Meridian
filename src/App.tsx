@@ -1,4 +1,4 @@
-import { Suspense, useState } from 'react';
+import { lazy, Suspense, useState } from 'react';
 import { useFetchRandomizedCountries } from './hooks/useFetchRandomizedCountries';
 import { useGameLogic } from './hooks/useGameLogic';
 import { useDailyChallenge } from './hooks/useDailyChallenge';
@@ -11,10 +11,14 @@ import OddOneOutGame from './components/OddOneOutGame';
 import ProgressiveGame from './components/ProgressiveGame';
 import Results from './components/Results';
 import FeedbackWidget from './components/FeedbackWidget';
-import DailyChallenge from './components/DailyChallenge';
 import { MapGame, SilhouetteGame } from './components/lazyGames';
 import BackHomeButton from './components/BackHomeButton';
 import GlobeSpinner from './components/GlobeSpinner';
+
+// Pulls in dailyPoolMeta's pairwise border-distance table (~110KB gzipped, pool-only — see
+// generateDailyPool.js) along with the rest of the Daily's own code, so only players who actually
+// open it pay for that data instead of every visitor's initial load.
+const DailyChallenge = lazy(() => import('./components/DailyChallenge'));
 
 function GameLoading() {
   return (
@@ -56,7 +60,11 @@ export default function App() {
 
   return (
     <div className="app">
-      {dailyOpen && <DailyChallenge {...daily} onClose={() => setDailyOpen(false)} />}
+      {dailyOpen && (
+        <Suspense fallback={<GameLoading />}>
+          <DailyChallenge {...daily} onClose={() => setDailyOpen(false)} />
+        </Suspense>
+      )}
 
       {!dailyOpen && gameState === 'home' && (
         <HomeScreen

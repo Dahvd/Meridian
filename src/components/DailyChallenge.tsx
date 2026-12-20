@@ -7,8 +7,8 @@ import {
   seedFor,
   seededShuffle,
   pickSeededCount,
-  haversineDistance,
   formatDailyDate,
+  dailyPool,
 } from '../helpers/dailyChallenge';
 import { shuffle } from '../helpers/countryHelpers';
 import FlagGridGame from './FlagGridGame';
@@ -37,10 +37,10 @@ const BY_CCA2 = new Map(ALL_COUNTRIES.map((c) => [c.cca2, c]));
 const META = dailyPoolMeta as unknown as {
   subregionByCca2: Record<string, string>;
   neighborsByCca2: Record<string, string[]>;
-  // Real nearest-coastline distance (km), not centroid distance — see generateDailyPool.js for why
-  // that distinction matters (e.g. Bahrain vs. Saudi Arabia). Only present for no-usable-land-
-  // neighbor ("island fallback") countries, sorted ascending, one entry per same-region candidate.
-  islandNearestByCca2: Record<string, [string, number][]>;
+  // Real nearest border-to-border distance (km), not centroid distance — see generateDailyPool.js
+  // for why that distinction matters (e.g. Bahrain vs. Saudi Arabia). One entry per unordered pool
+  // country pair, keyed "AA|BB" with the two codes alphabetical — see borderDistanceKm below.
+  borderDistanceByPair: Record<string, number>;
 };
 
 // Round 2 distractors, hardest first: land neighbors, then same subregion, then same region,
@@ -72,28 +72,35 @@ function buildFlagGrid(cca2: string, puzzleNo: number): string[] {
   return shuffle([cca2, ...ordered.slice(0, 8)]);
 }
 
-// Countries whose outline is on the map (same geojson-resolvable set generateDailyPool.js used to
-// build subregionByCca2/neighborsByCca2) — round 3's options are drawn only from these, so the
-// reveal map can always show every one of them.
-const MAP_RESOLVABLE_CODES = Object.keys(dailyPoolMeta.subregionByCca2 as Record<string, string>);
+// Round 3's distractor/correct-pick candidates are drawn only from the daily pool (not every
+// mappable geojson feature) — both so the reveal map can always show every option, and so a
+// dependent territory like Greenland never shows up as a "nearest country" answer just because
+// it's geographically close: it's genuinely the nearest landmass to Iceland, but it's not a
+// sovereign country our pool otherwise treats as a nation, so it shouldn't be an option at all.
+const ROUND3_CANDIDATE_CODES: string[] = dailyPool;
+
+// Real border-to-border distance (km) between two pool countries, from the precomputed table —
+// see generateDailyPool.js. Symmetric, keyed by the two codes alphabetical.
+function borderDistanceKm(a: string, b: string): number {
+  if (a === b) return 0;
+  const key = a < b ? `${a}|${b}` : `${b}|${a}`;
+  return META.borderDistanceByPair[key] ?? Infinity;
+}
 
 function closestBy(country: Country, candidates: string[], limit: number): string[] {
   return candidates
-    .map((c) => {
-      const other = BY_CCA2.get(c);
-      const d = country.latlng && other?.latlng ? haversineDistance(country.latlng, other.latlng) : Infinity;
-      return { c, d };
-    })
+    .map((c) => ({ c, d: borderDistanceKm(country.cca2, c) }))
     .sort((a, b) => a.d - b.d)
     .slice(0, limit)
     .map((x) => x.c);
 }
 
 // Round 3: 6 options total. Non-island countries show 1-min(4,neighbors) real land neighbors
-// (seeded count) plus tricky same-subregion non-bordering distractors, preferring the closest.
-// Islands (no usable land neighbors) fall back to a same-region question instead, with nearby
-// other-region countries as distractors. Every option is drawn from MAP_RESOLVABLE_CODES so the
-// reveal map can always render it.
+// (seeded count) plus tricky same-subregion non-bordering distractors, preferring the closest by
+// real border distance. Islands (no usable land neighbors) fall back to a same-region question
+// instead — correct = its actual nearest same-region countries by real border distance, not a
+// random pick from nearby ones — with nearby other-region countries as distractors, same metric.
+// Every option is drawn from ROUND3_CANDIDATE_CODES so the reveal map can always render it.
 function buildNeighborRound(cca2: string, puzzleNo: number): NeighborRoundData {
   const country = BY_CCA2.get(cca2)!;
   const neighbors = META.neighborsByCca2[cca2] ?? [];
@@ -105,19 +112,19 @@ function buildNeighborRound(cca2: string, puzzleNo: number): NeighborRoundData {
     const correctOptions = seededShuffle(neighbors, seedFor(puzzleNo, 'round3-pick')).slice(0, correctCount);
 
     const subregion = META.subregionByCca2[cca2];
-    const sameSubregion = MAP_RESOLVABLE_CODES.filter(
+    const sameSubregion = ROUND3_CANDIDATE_CODES.filter(
       (c) => c !== cca2 && !neighborSet.has(c) && META.subregionByCca2[c] === subregion,
     );
     const distractorCount = 6 - correctCount;
     let distractors = closestBy(country, sameSubregion, distractorCount);
     if (distractors.length < distractorCount) {
-      const sameRegion = MAP_RESOLVABLE_CODES.filter(
+      const sameRegion = ROUND3_CANDIDATE_CODES.filter(
         (c) => c !== cca2 && !neighborSet.has(c) && !distractors.includes(c) && BY_CCA2.get(c)?.region === country.region,
       );
       distractors = [...distractors, ...closestBy(country, sameRegion, distractorCount - distractors.length)];
     }
     if (distractors.length < distractorCount) {
-      const anywhere = MAP_RESOLVABLE_CODES.filter((c) => c !== cca2 && !neighborSet.has(c) && !distractors.includes(c));
+      const anywhere = ROUND3_CANDIDATE_CODES.filter((c) => c !== cca2 && !neighborSet.has(c) && !distractors.includes(c));
       distractors = [...distractors, ...closestBy(country, anywhere, distractorCount - distractors.length)];
     }
 
@@ -125,22 +132,12 @@ function buildNeighborRound(cca2: string, puzzleNo: number): NeighborRoundData {
     return { options, correctOptions, isIslandFallback: false };
   }
 
-  // Island fallback: correct = its actual nearest same-region countries (not a random pick from
-  // a nearby pool — a player who knows the map will notice closer islands that got skipped over).
-  // Ranked by real nearest-coastline distance (islandNearestByCca2), not centroid distance — a
-  // small island can sit right next to a geographically huge country (e.g. Bahrain/Saudi Arabia)
-  // whose centroid is nowhere near its actual coast. Distractors = nearby other-region countries,
-  // where centroid distance is fine since they're not being claimed as "the closest".
-  const sameRegion = MAP_RESOLVABLE_CODES.filter((c) => c !== cca2 && BY_CCA2.get(c)?.region === country.region);
+  const sameRegion = ROUND3_CANDIDATE_CODES.filter((c) => c !== cca2 && BY_CCA2.get(c)?.region === country.region);
   const maxCorrect = Math.min(4, Math.max(1, sameRegion.length));
   const correctCount = Math.min(maxCorrect, pickSeededCount(puzzleNo, 'round3-island-count', 1, maxCorrect));
-  const sameRegionSet = new Set(sameRegion);
-  const ranked = META.islandNearestByCca2[cca2]?.filter(([c]) => sameRegionSet.has(c)) ?? [];
-  const correctOptions = ranked.length > 0
-    ? ranked.slice(0, correctCount).map(([c]) => c)
-    : closestBy(country, sameRegion, correctCount);
+  const correctOptions = closestBy(country, sameRegion, correctCount);
 
-  const otherRegion = MAP_RESOLVABLE_CODES.filter((c) => c !== cca2 && BY_CCA2.get(c)?.region !== country.region);
+  const otherRegion = ROUND3_CANDIDATE_CODES.filter((c) => c !== cca2 && BY_CCA2.get(c)?.region !== country.region);
   const distractorCount = 6 - correctOptions.length;
   const distractors = closestBy(country, otherRegion, distractorCount);
 

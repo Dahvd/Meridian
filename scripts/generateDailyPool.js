@@ -126,19 +126,22 @@ for (const cca2 of pool) {
 console.log(`\nNo-usable-land-neighbor pool countries (${noUsableNeighbors.length}): ${noUsableNeighbors.join(', ')}`);
 console.log(`Unresolvable border codes (${unresolved.size}): ${[...unresolved].sort().join(', ')}`);
 
-// --- Island-fallback "nearest same-region country" ranking (real coastline distance) ---
+// --- Pairwise real border-to-border distance, for every pool country against every other ---
 //
-// Round 3's island fallback (no land neighbors) marks a country's nearest same-region countries
-// as "correct". Centroid-to-centroid distance gets this wrong for islands that sit right next to
-// a geographically huge country — e.g. Bahrain's centroid-to-centroid distance to Saudi Arabia is
-// ~570km (Saudi Arabia's centroid is deep inland) even though its actual coast is ~25km away via
-// the King Fahd Causeway, so Bahrain's island-fallback list wrongly skipped Saudi Arabia in favor
-// of more distant countries whose centroids simply happen to sit closer to Bahrain's.
+// Round 3 ranks "nearest country" (both the island fallback's correct picks and every round's
+// distractor search) by this, not centroid-to-centroid distance — centroid distance gets this
+// wrong for a compact country sitting right next to a geographically huge one (Bahrain's centroid
+// distance to Saudi Arabia is ~570km, since Saudi Arabia's centroid is deep inland, even though its
+// actual coast is ~25km away via the King Fahd Causeway) and for islands, where "nearest" has to
+// mean closest by sea, not closest centroid.
 //
-// Fixed by computing real nearest-point-on-coastline distance from the actual geojson shapes
-// (sampled, not every vertex — this is a ranking signal, not a precise measurement) for every
-// no-usable-neighbor country against its same-region candidates, and shipping that precomputed
-// ranking instead of relying on centroid distance at runtime.
+// Restricted to pool countries only (not every mappable geojson feature, ~240 of them): a
+// dependent territory like Greenland — 287km from Iceland, closer than anything else on Earth —
+// would otherwise dominate every "closest other-region country" search for Iceland and get
+// shown as a wrong answer, despite not being a sovereign country our pool otherwise treats as a
+// nation. Also keeps this table's size down: all ~240 mappable codes would be a ~166KB gzipped
+// addition to data every visitor downloads; pool-only is ~110KB, and it's lazy-loaded with
+// DailyChallenge besides (see App.tsx), so only players who open the Daily pay for it at all.
 
 function toRad(deg) {
   return (deg * Math.PI) / 180;
@@ -167,8 +170,10 @@ function sampleBoundaryPoints(geometry) {
   return sampled;
 }
 
+const poolSet = new Set(pool);
 const boundaryPointsByCca2 = new Map();
 for (const [cca2, { feature: f }] of primaryFeatureByCca2) {
+  if (!poolSet.has(cca2)) continue;
   boundaryPointsByCca2.set(cca2, sampleBoundaryPoints(f.geometry));
 }
 
@@ -185,16 +190,18 @@ function nearestBoundaryDistanceKm(cca2A, cca2B) {
   return min;
 }
 
-const islandNearestByCca2 = {};
-for (const cca2 of noUsableNeighbors) {
-  const country = byCca2.get(cca2);
-  const sameRegionCandidates = pool.filter((c) => c !== cca2 && byCca2.get(c)?.region === country.region);
-  islandNearestByCca2[cca2] = sameRegionCandidates
-    .map((c) => [c, Math.round(nearestBoundaryDistanceKm(cca2, c) * 10) / 10])
-    .sort((a, b) => a[1] - b[1]);
+// Keyed alphabetically (not by iteration order, which follows the geojson's own feature order) —
+// the client-side lookup in DailyChallenge.tsx assumes the same convention.
+const poolCodesWithGeometry = [...boundaryPointsByCca2.keys()];
+const borderDistanceByPair = {};
+for (let i = 0; i < poolCodesWithGeometry.length; i++) {
+  for (let j = i + 1; j < poolCodesWithGeometry.length; j++) {
+    const [a, b] = [poolCodesWithGeometry[i], poolCodesWithGeometry[j]].sort();
+    borderDistanceByPair[`${a}|${b}`] = Math.round(nearestBoundaryDistanceKm(a, b) * 10) / 10;
+  }
 }
 
-const metaWithIslandNearest = JSON.parse(readFileSync('src/data/dailyPoolMeta.json', 'utf8'));
-metaWithIslandNearest.islandNearestByCca2 = islandNearestByCca2;
-writeFileSync('src/data/dailyPoolMeta.json', JSON.stringify(metaWithIslandNearest));
-console.log(`Saved real-coastline nearest-neighbor rankings for ${noUsableNeighbors.length} island-fallback countries to src/data/dailyPoolMeta.json`);
+const metaWithBorderDistances = JSON.parse(readFileSync('src/data/dailyPoolMeta.json', 'utf8'));
+metaWithBorderDistances.borderDistanceByPair = borderDistanceByPair;
+writeFileSync('src/data/dailyPoolMeta.json', JSON.stringify(metaWithBorderDistances));
+console.log(`Saved ${Object.keys(borderDistanceByPair).length} pairwise border distances for ${poolCodesWithGeometry.length} pool countries to src/data/dailyPoolMeta.json`);
