@@ -1,15 +1,17 @@
 // Run with: node scripts/fetch-geojson.js
 // Downloads Natural Earth's ne_10m_admin_0_countries dataset (the 10m resolution — the highest
 // Natural Earth ships), strips every feature's properties down to only what the app reads, trims
-// a couple of countries' bundled overseas territories (see geoOverseas.js), and saves it as
-// public/countries.geojson. Re-run to refresh map data (Natural Earth releases rarely change).
+// a couple of countries' bundled overseas territories (see geoOverseas.js), simplifies, and saves
+// it as public/countries.geojson. Re-run to refresh map data (Natural Earth releases rarely change).
 //
-// No simplification pass: an earlier version of this script ran mapshaper's visvalingam
-// simplification over the larger shapes to cut file size, but even a light pass visibly flattened
-// real coastline detail (fjords merging together, islands fusing) once zoomed in on game-sized
-// shapes — confirmed by rendering Norway/Croatia/Dominican Republic at several simplification
-// levels side by side. The full dataset is ~12MB raw / ~4.4MB gzipped; worth it for every real
-// ridge and inlet to survive, since it's a one-time cached fetch.
+// Simplified at 60% (visvalingam, keep-shapes so no part of any country disappears): rendered at
+// actual in-game display size — both full-width shapes (Croatia, Greece) and small countries
+// zoomed in tight (Bahrain, Qatar), matching how SilhouetteGame/MysteryCountryGame actually frame
+// them — 100%/80%/60% all came out pixel-identical; only 40%+ started visibly rounding off real
+// coastline detail. 60% cuts gzip size from 4.45MB to ~2.8MB with no visible cost. (An earlier
+// version of this script shipped with no simplification at all, after a lighter pass looked
+// flattened when zoomed in for print-quality comparison — but that test wasn't at the resolution
+// players actually see it at.)
 
 import { writeFileSync } from 'fs';
 import mapshaper from 'mapshaper';
@@ -38,9 +40,9 @@ const raw = JSON.parse(await res.text());
 console.log('Trimming bundled overseas territories (see geoOverseas.js)...');
 const trimmed = trimOverseasTerritories(raw.features);
 
-console.log('Stripping unused properties...');
+console.log('Stripping unused properties and simplifying...');
 const cleaned = await runMapshaper(
-  `-i input.geojson -filter-fields ${KEPT_FIELDS} -clean -o output.geojson format=geojson`,
+  `-i input.geojson -simplify visvalingam 60% keep-shapes -filter-fields ${KEPT_FIELDS} -clean -o output.geojson format=geojson`,
   { type: 'FeatureCollection', features: trimmed },
 );
 
