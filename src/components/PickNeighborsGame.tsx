@@ -119,7 +119,7 @@ export default function PickNeighborsGame({ country, options, correctOptions, is
   const missedCount = correctOptions.filter((c) => !picks.has(c)).length;
 
   const questionText = isIslandFallback
-    ? `${country.name.common} has no land borders. Which of these are in the same region (${country.region})? Select all that apply.`
+    ? `${country.name.common} has no land borders. Which of these are nearest to it? Select all that apply.`
     : `Which of these border ${country.name.common}? Select all that apply.`;
 
   return (

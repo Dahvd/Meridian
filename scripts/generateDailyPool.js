@@ -22,9 +22,16 @@ const geojson = JSON.parse(readFileSync('public/countries.geojson', 'utf8'));
 // A real ISO 3166-1 alpha-2 code is always exactly 2 letters — Natural Earth uses '-99' for most
 // disputed territories (falling back to ISO_A2_EH) but Taiwan is 'CN-TW', which needs the same
 // fallback despite not being '-99' (see src/helpers/mapStyles.ts's getISO for the fuller story).
+// A dozen-plus disputed/unclaimed features (Somaliland, Dhekelia, N. Cyprus, Spratly Is., ...) have
+// BOTH ISO_A2 and ISO_A2_EH set to the literal placeholder '-99' — without this length check on the
+// fallback too, they'd all resolve to the same bogus '-99' "country", merging totally unrelated
+// shapes together. Harmless as long as nothing actually used '-99' as a real distance/lookup key,
+// but the pairwise border-distance table below does exactly that, so it needs to stay empty here.
 function isoA2(feature) {
   const iso = feature.properties?.ISO_A2;
-  return !iso || iso.length !== 2 ? (feature.properties?.ISO_A2_EH ?? '') : iso;
+  if (iso && iso.length === 2) return iso;
+  const fallback = feature.properties?.ISO_A2_EH;
+  return fallback && fallback.length === 2 ? fallback : '';
 }
 
 function ringArea(ring) {
@@ -126,7 +133,7 @@ for (const cca2 of pool) {
 console.log(`\nNo-usable-land-neighbor pool countries (${noUsableNeighbors.length}): ${noUsableNeighbors.join(', ')}`);
 console.log(`Unresolvable border codes (${unresolved.size}): ${[...unresolved].sort().join(', ')}`);
 
-// --- Pairwise real border-to-border distance, for every pool country against every other ---
+// --- Pairwise real border-to-border distance, for every mappable place against every other ---
 //
 // Round 3 ranks "nearest country" (both the island fallback's correct picks and every round's
 // distractor search) by this, not centroid-to-centroid distance — centroid distance gets this
@@ -135,13 +142,11 @@ console.log(`Unresolvable border codes (${unresolved.size}): ${[...unresolved].s
 // actual coast is ~25km away via the King Fahd Causeway) and for islands, where "nearest" has to
 // mean closest by sea, not closest centroid.
 //
-// Restricted to pool countries only (not every mappable geojson feature, ~240 of them): a
-// dependent territory like Greenland — 287km from Iceland, closer than anything else on Earth —
-// would otherwise dominate every "closest other-region country" search for Iceland and get
-// shown as a wrong answer, despite not being a sovereign country our pool otherwise treats as a
-// nation. Also keeps this table's size down: all ~240 mappable codes would be a ~166KB gzipped
-// addition to data every visitor downloads; pool-only is ~110KB, and it's lazy-loaded with
-// DailyChallenge besides (see App.tsx), so only players who open the Daily pay for it at all.
+// Covers every mappable geojson feature (~240), not just the 195 pool countries: Greenland is
+// genuinely the closest landmass to Iceland (294km vs. Norway's 975km) despite not being a
+// sovereign country our daily pool otherwise treats as a nation — excluding it would make "nearest
+// country" dishonest, not safer. It's lazy-loaded with DailyChallenge (see App.tsx), so the ~166KB
+// gzipped size only costs players who actually open the Daily, not every visitor.
 
 function toRad(deg) {
   return (deg * Math.PI) / 180;
@@ -170,10 +175,8 @@ function sampleBoundaryPoints(geometry) {
   return sampled;
 }
 
-const poolSet = new Set(pool);
 const boundaryPointsByCca2 = new Map();
 for (const [cca2, { feature: f }] of primaryFeatureByCca2) {
-  if (!poolSet.has(cca2)) continue;
   boundaryPointsByCca2.set(cca2, sampleBoundaryPoints(f.geometry));
 }
 
@@ -192,11 +195,11 @@ function nearestBoundaryDistanceKm(cca2A, cca2B) {
 
 // Keyed alphabetically (not by iteration order, which follows the geojson's own feature order) —
 // the client-side lookup in DailyChallenge.tsx assumes the same convention.
-const poolCodesWithGeometry = [...boundaryPointsByCca2.keys()];
+const mappableCodes = [...boundaryPointsByCca2.keys()];
 const borderDistanceByPair = {};
-for (let i = 0; i < poolCodesWithGeometry.length; i++) {
-  for (let j = i + 1; j < poolCodesWithGeometry.length; j++) {
-    const [a, b] = [poolCodesWithGeometry[i], poolCodesWithGeometry[j]].sort();
+for (let i = 0; i < mappableCodes.length; i++) {
+  for (let j = i + 1; j < mappableCodes.length; j++) {
+    const [a, b] = [mappableCodes[i], mappableCodes[j]].sort();
     borderDistanceByPair[`${a}|${b}`] = Math.round(nearestBoundaryDistanceKm(a, b) * 10) / 10;
   }
 }
@@ -204,4 +207,4 @@ for (let i = 0; i < poolCodesWithGeometry.length; i++) {
 const metaWithBorderDistances = JSON.parse(readFileSync('src/data/dailyPoolMeta.json', 'utf8'));
 metaWithBorderDistances.borderDistanceByPair = borderDistanceByPair;
 writeFileSync('src/data/dailyPoolMeta.json', JSON.stringify(metaWithBorderDistances));
-console.log(`Saved ${Object.keys(borderDistanceByPair).length} pairwise border distances for ${poolCodesWithGeometry.length} pool countries to src/data/dailyPoolMeta.json`);
+console.log(`Saved ${Object.keys(borderDistanceByPair).length} pairwise border distances for ${mappableCodes.length} mappable places to src/data/dailyPoolMeta.json`);

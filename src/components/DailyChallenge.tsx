@@ -8,7 +8,6 @@ import {
   seededShuffle,
   pickSeededCount,
   formatDailyDate,
-  dailyPool,
 } from '../helpers/dailyChallenge';
 import { shuffle } from '../helpers/countryHelpers';
 import FlagGridGame from './FlagGridGame';
@@ -72,12 +71,13 @@ function buildFlagGrid(cca2: string, puzzleNo: number): string[] {
   return shuffle([cca2, ...ordered.slice(0, 8)]);
 }
 
-// Round 3's distractor/correct-pick candidates are drawn only from the daily pool (not every
-// mappable geojson feature) — both so the reveal map can always show every option, and so a
-// dependent territory like Greenland never shows up as a "nearest country" answer just because
-// it's geographically close: it's genuinely the nearest landmass to Iceland, but it's not a
-// sovereign country our pool otherwise treats as a nation, so it shouldn't be an option at all.
-const ROUND3_CANDIDATE_CODES: string[] = dailyPool;
+// Round 3's distractor/correct-pick candidates are drawn from every mappable place (not just the
+// 195 daily-pool countries) — a dependent territory like Greenland is genuinely the nearest
+// landmass to Iceland (294km vs. Norway's 975km), and excluding it just because it's not a
+// sovereign country our pool otherwise treats as a nation would make "nearest country" dishonest.
+// Every code here still has a countries.json entry (for its display name) and a geojson shape (so
+// the reveal map can render it) — see generateDailyPool.js.
+const ROUND3_CANDIDATE_CODES = Object.keys(dailyPoolMeta.subregionByCca2 as Record<string, string>);
 
 // Real border-to-border distance (km) between two pool countries, from the precomputed table —
 // see generateDailyPool.js. Symmetric, keyed by the two codes alphabetical.
@@ -97,10 +97,12 @@ function closestBy(country: Country, candidates: string[], limit: number): strin
 
 // Round 3: 6 options total. Non-island countries show 1-min(4,neighbors) real land neighbors
 // (seeded count) plus tricky same-subregion non-bordering distractors, preferring the closest by
-// real border distance. Islands (no usable land neighbors) fall back to a same-region question
-// instead — correct = its actual nearest same-region countries by real border distance, not a
-// random pick from nearby ones — with nearby other-region countries as distractors, same metric.
-// Every option is drawn from ROUND3_CANDIDATE_CODES so the reveal map can always render it.
+// real border distance. Islands (no usable land neighbors) fall back to a "which are nearest"
+// question instead — correct = its actual globally nearest places by real border distance (not
+// restricted to its own region: a dependent territory in a "different" region, like Greenland for
+// Iceland, can genuinely be the closest thing there is) — with other-region places as distractors,
+// same metric. Every option is drawn from ROUND3_CANDIDATE_CODES so the reveal map can always
+// render it.
 function buildNeighborRound(cca2: string, puzzleNo: number): NeighborRoundData {
   const country = BY_CCA2.get(cca2)!;
   const neighbors = META.neighborsByCca2[cca2] ?? [];
@@ -132,12 +134,16 @@ function buildNeighborRound(cca2: string, puzzleNo: number): NeighborRoundData {
     return { options, correctOptions, isIslandFallback: false };
   }
 
-  const sameRegion = ROUND3_CANDIDATE_CODES.filter((c) => c !== cca2 && BY_CCA2.get(c)?.region === country.region);
-  const maxCorrect = Math.min(4, Math.max(1, sameRegion.length));
+  const candidates = ROUND3_CANDIDATE_CODES.filter((c) => c !== cca2);
+  const maxCorrect = Math.min(4, candidates.length);
   const correctCount = Math.min(maxCorrect, pickSeededCount(puzzleNo, 'round3-island-count', 1, maxCorrect));
-  const correctOptions = closestBy(country, sameRegion, correctCount);
+  const correctOptions = closestBy(country, candidates, correctCount);
 
-  const otherRegion = ROUND3_CANDIDATE_CODES.filter((c) => c !== cca2 && BY_CCA2.get(c)?.region !== country.region);
+  // Distractors still prefer a different region than the target — not because correctness is
+  // region-bound anymore, but because "clearly elsewhere" makes for a more obviously-wrong decoy
+  // than "the 5th-nearest place, arguably almost as close as the real answers".
+  const correctSet = new Set(correctOptions);
+  const otherRegion = candidates.filter((c) => !correctSet.has(c) && BY_CCA2.get(c)?.region !== country.region);
   const distractorCount = 6 - correctOptions.length;
   const distractors = closestBy(country, otherRegion, distractorCount);
 
