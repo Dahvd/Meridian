@@ -49,11 +49,13 @@ export default function FlagCard({ country, options, currentRound, totalRounds, 
         rightSlot={<button className="give-up-btn" onClick={onGiveUp}>Give up</button>}
       />
       <div className="flag-container">
-        <img
-          className="flag-img"
-          src={getFlagUrl(country.cca2)}
-          alt={selected ? (country.flags.alt ?? `Flag of ${country.name.common}`) : 'Flag'}
-        />
+        <div className="flag-container-frame">
+          <img
+            className="flag-img"
+            src={getFlagUrl(country.cca2)}
+            alt={selected ? (country.flags.alt ?? `Flag of ${country.name.common}`) : 'Flag'}
+          />
+        </div>
       </div>
       <p className="question-label">Which country is this?</p>
 
