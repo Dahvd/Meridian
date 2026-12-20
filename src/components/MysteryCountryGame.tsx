@@ -9,6 +9,7 @@ import { ROUND1_MAX_GUESSES } from '../helpers/dailyChallenge';
 import SearchInput from './SearchInput';
 import ProgressHeader from './ProgressHeader';
 import { boundsFromLargestPart, findFeatureByISO, getISO, type GeoFeature } from '../helpers/mapStyles';
+import GlobeSpinner from './GlobeSpinner';
 
 function Arrow({ dir }: { dir: Dir }) {
   if (dir === 'match') return null;
@@ -168,6 +169,11 @@ export default function MysteryCountryGame({ country, currentRound, totalRounds,
         >
           {targetData && <GeoJSON key={country.cca2} data={targetData} style={() => STYLE_SILHOUETTE} />}
         </MapContainer>
+        {!geoData && (
+          <div className="map-loading-overlay">
+            <GlobeSpinner />
+          </div>
+        )}
       </div>
 
       <div className="prog-table">

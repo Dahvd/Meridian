@@ -9,6 +9,7 @@ import SearchInput from './SearchInput';
 import NextControls from './NextControls';
 import ProgressHeader from './ProgressHeader';
 import { boundsFromLargestPart, findFeatureByISO, getISO, type GeoFeature } from '../helpers/mapStyles';
+import GlobeSpinner from './GlobeSpinner';
 
 interface Props {
   country: Country;
@@ -107,6 +108,11 @@ export default function SilhouetteGame({ country, options, currentRound, totalRo
             />
           )}
         </MapContainer>
+        {!geoData && (
+          <div className="map-loading-overlay">
+            <GlobeSpinner />
+          </div>
+        )}
       </div>
 
       {showSearch && (

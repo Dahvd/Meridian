@@ -15,6 +15,7 @@ import {
   STYLE_MISSED,
   type GeoFeature,
 } from '../helpers/mapStyles';
+import GlobeSpinner from './GlobeSpinner';
 import { scoreNeighborPicks, type RoundResult } from '../helpers/dailyChallenge';
 import ProgressHeader from './ProgressHeader';
 
@@ -189,6 +190,11 @@ export default function PickNeighborsGame({ country, options, correctOptions, is
                   onEachFeature={(feature, layer) => labelRevealFeature(feature as GeoFeature, layer)}
                 />
               </MapContainer>
+            )}
+            {!(geoData && revealBounds) && (
+              <div className="map-loading-overlay">
+                <GlobeSpinner />
+              </div>
             )}
           </div>
           <div className="neighbor-legend">

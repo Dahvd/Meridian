@@ -14,11 +14,12 @@ import FeedbackWidget from './components/FeedbackWidget';
 import DailyChallenge from './components/DailyChallenge';
 import { MapGame, SilhouetteGame } from './components/lazyGames';
 import BackHomeButton from './components/BackHomeButton';
+import GlobeSpinner from './components/GlobeSpinner';
 
 function GameLoading() {
   return (
     <div className="status-screen">
-      <div className="spinner" />
+      <GlobeSpinner />
     </div>
   );
 }

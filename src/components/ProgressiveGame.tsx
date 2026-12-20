@@ -14,6 +14,7 @@ import {
 } from '../helpers/countryCompare';
 import SearchInput from './SearchInput';
 import ProgressHeader from './ProgressHeader';
+import GlobeSpinner from './GlobeSpinner';
 
 // Leaflet is a sizeable dependency — only load it once a round actually ends.
 const CountryMiniMap = lazy(() => import('./CountryMiniMap'));
@@ -206,7 +207,7 @@ export default function ProgressiveGame({ country, pool, onGuess, onGiveUp }: Pr
                 Wikipedia ↗
               </a>
             )}
-            <Suspense fallback={<div className="status-screen"><div className="spinner" /></div>}>
+            <Suspense fallback={<div className="status-screen"><GlobeSpinner /></div>}>
               <CountryMiniMap country={country} />
             </Suspense>
             <a href={mapsUrl} target="_blank" rel="noopener noreferrer" className="prog-link-btn">

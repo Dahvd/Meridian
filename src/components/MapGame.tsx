@@ -9,6 +9,7 @@ import type { Country } from '../types/country';
 import type { Difficulty } from '../hooks/useGameLogic';
 import countriesData from '../data/countries.json';
 import { getISO, STYLE_DEFAULT, STYLE_HOVER, STYLE_CORRECT, STYLE_INCORRECT, STYLE_DIMMED, type GeoFeature } from '../helpers/mapStyles';
+import GlobeSpinner from './GlobeSpinner';
 
 // Fix Leaflet's broken default icon paths under Vite
 delete (L.Icon.Default.prototype as unknown as Record<string, unknown>)._getIconUrl;
@@ -197,6 +198,11 @@ export default function MapGame({ country, currentRound, totalRounds, onGuess, o
             />
           )}
         </MapContainer>
+        {!geoData && (
+          <div className="map-loading-overlay">
+            <GlobeSpinner />
+          </div>
+        )}
       </div>
       <NextControls nextAction={nextAction} autoNext={autoNext} toggle={toggle} />
     </div>

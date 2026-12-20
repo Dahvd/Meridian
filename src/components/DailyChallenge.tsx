@@ -18,6 +18,7 @@ import type { MysteryCountryResult } from './MysteryCountryGame';
 import type { NeighborRoundData, PickNeighborsResult } from './PickNeighborsGame';
 import type { PopulationRoundData, PopulationResult } from './ClosestPopulationGame';
 import BackHomeButton from './BackHomeButton';
+import GlobeSpinner from './GlobeSpinner';
 
 // Leaflet is a sizeable dependency — only load it once round 1 (or round 3) is actually reached.
 const MysteryCountryGame = lazy(() => import('./MysteryCountryGame'));
@@ -26,7 +27,7 @@ const PickNeighborsGame = lazy(() => import('./PickNeighborsGame'));
 function GameLoading() {
   return (
     <div className="status-screen">
-      <div className="spinner" />
+      <GlobeSpinner />
     </div>
   );
 }
