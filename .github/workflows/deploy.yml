@@ -10,11 +10,8 @@ permissions:
   id-token: write
 
 jobs:
-  deploy:
+  build:
     runs-on: ubuntu-latest
-    environment:
-      name: github-pages
-      url: ${{ steps.deployment.outputs.page_url }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -31,5 +28,22 @@ jobs:
       - uses: actions/upload-pages-artifact@v3
         with:
           path: dist
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      # actions/deploy-pages has a known intermittent bug (actions/deploy-pages#451, still open as
+      # of Nov 2026): its artifact lookup can lag behind the upload actually finishing by anywhere
+      # from under a second up to ~46s, so it sometimes reports "found 0 artifacts" for one that
+      # exists. Splitting build/deploy into separate jobs (above) already adds a natural gap via
+      # job scheduling, but that gap isn't guaranteed to be long enough on its own — this sleep is
+      # cheap insurance on a workflow that only runs once per push to main. Do NOT just re-run a
+      # failed run instead: a re-run re-uploads the artifact and triggers a *different* "multiple
+      # artifacts" error.
+      - run: sleep 20
       - uses: actions/deploy-pages@v4
         id: deployment
